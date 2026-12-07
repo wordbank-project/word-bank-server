@@ -124,6 +124,25 @@ export function sanitizeText(raw: unknown, max: number): string | null {
 }
 
 /**
+ * Like `sanitizeText`, but for a field the caller may leave out: a missing, `null`, or
+ * blank value counts as "not given" rather than invalid.
+ *
+ * @param {unknown} raw The raw value from the request body.
+ * @param {number} max The maximum length to keep, in characters.
+ * @returns {string | undefined | null} The cleaned text, `undefined` if not given, or `null` if given but invalid.
+ *
+ */
+export function sanitizeOptionalText(raw: unknown, max: number): string | undefined | null {
+  if (raw === undefined || raw === null) {
+    return undefined;
+  }
+  if (typeof raw === "string" && raw.trim().length === 0) {
+    return undefined;
+  }
+  return sanitizeText(raw, max);
+}
+
+/**
  * Inserts a new word or increments an existing one's count, 
  * along with optional dictionary metadata.
  *
