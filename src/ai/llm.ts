@@ -47,7 +47,7 @@ export function hasLlmKeyConfigured(): boolean {
  * @param {string} baseUrl The provider's chat-completions endpoint URL.
  * @param {string} apiKey The bearer token for that provider.
  * @param {string} modelName The model name to request.
- * @param {string} providerLabel Human-readable provider name, used only in the thrown error message.
+ * @param {string} providerNameLabel Human-readable provider name, used only in the thrown error message.
  * @param {string} prompt The full prompt to send as the user message.
  * @param {boolean} json Whether to ask for JSON-object mode.
  * @param {number} maxTokens Maximum tokens the model may generate in its reply.
@@ -123,16 +123,24 @@ export async function completeChat(prompt: string, options: CompleteOptions = {}
         );
     } catch (err: unknown) {
         if (CEREBRAS_API_KEY && err instanceof HttpError && err.status === 429) {
-            return callModelprovider(
-                "https://api.cerebras.ai/v1/chat/completions",
-                CEREBRAS_API_KEY,
-                CEREBRAS_MODEL,
-                "Cerebras",
-                prompt,
-                json,
-                maxTokens,
-                timeoutMs,
-            );
+            try {
+                return await callModelprovider(
+                    "https://api.cerebras.ai/v1/chat/completions",
+                    CEREBRAS_API_KEY,
+                    CEREBRAS_MODEL,
+                    "Cerebras",
+                    prompt,
+                    json,
+                    maxTokens,
+                    timeoutMs,
+                );
+            } catch (fallbackErr: unknown) {
+                // The fallback failing (e.g. a 402 once Cerebras's free quota is gone) must not
+                // replace Groq's 429: the caller should still see "rate limited, try again
+                // shortly", not an unrelated Cerebras error.
+                console.error("Cerebras fallback failed, returning Groq's 429:", fallbackErr);
+                throw err;
+            }
         }
         // Any other errors
         throw err;
