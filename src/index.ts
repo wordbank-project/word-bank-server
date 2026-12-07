@@ -163,7 +163,7 @@ app.get("/v1/suggestions", async (req: Request, res: Response) => {
  * @example POST http://localhost:4000/v1/analyze?lang=nl
  *
  */
-app.post("/v1/analyze", analyzeRateLimiter, async (req: Request, res: Response) => {
+app.post("/v1/analyze/sentences", analyzeRateLimiter, async (req: Request, res: Response) => {
   const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
   if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
     res.status(400).json({ success: false, error: "Invalid lang parameter given" });
