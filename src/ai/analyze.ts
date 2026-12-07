@@ -55,6 +55,10 @@ function analysisPrompt(sentence: string, language: string): string {
     "Explain, in plain language, what the following sentence means.",
     `Respond in the language with ISO 639 code "${language}".`,
     "Respond with ONLY the explanation — no preamble, no quotes.",
+    // The app shows this as one paragraph and renders only **bold**/*italic* (see
+    // FormattedText.tsx in word-bank-app), so no line-based formatting.
+    "Use plain text in a single paragraph; *italic* or **bold** is fine, but no lists,",
+    "headings, tables, links, or code.",
     `Sentence: "${sentence}"`,
   ].join(" ");
 }
