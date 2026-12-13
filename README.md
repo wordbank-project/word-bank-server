@@ -108,6 +108,21 @@ npm run delete-word -- <word> [word2] ...   # delete arbitrary word(s), no serve
 npm run test-rate-limit   # integration test: real Express app + real fetch() calls, no server needed
 ```
 
+## Backing up the database
+
+`words.db` is the only data that can't be rebuilt. From this folder, on a machine with ssh
+access to the server:
+
+```bash
+./scripts/backup_production_db.sh                       # ssh host "wordbank", container "word-bank"
+./scripts/backup_production_db.sh <ssh-host> <container>
+```
+
+It asks SQLite for a complete copy inside the container (`VACUUM INTO`), downloads it to
+`~/Backups/word-bank/` (or `BACKUP_DIR`), and keeps it only if it passes an integrity check and
+contains words. Don't copy `words.db` with `cat`/`cp` instead: the database runs in WAL mode, so
+recent writes live in `words.db-wal` and a plain copy can come out empty.
+
 ## Deleting a word
 
 There's no HTTP route for this — deleting a word is a rare, operator-only action, so it's

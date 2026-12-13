@@ -30,6 +30,7 @@ never written to disk.
 | [`src/index.ts`](src/index.ts) | Express app: middleware, routes. |
 | [`src/word/word-meta.ts`](src/word/word-meta.ts), [`src/word/feed-word.ts`](src/word/feed-word.ts), [`src/suggestion/suggestion-kind.ts`](src/suggestion/suggestion-kind.ts), [`src/suggestion/suggestion-pair.ts`](src/suggestion/suggestion-pair.ts) | Plain `type` aliases shared across the files above. |
 | `scripts/seed-test-words.ts` / `scripts/delete-test-words.ts` / `scripts/delete-word.ts` | Dev convenience: POST a fixed word list to a running server, remove exactly that list again (`scripts/seed-data.ts`), or delete arbitrary word(s) by name — all three talk to the DB directly where possible, no HTTP needed for the latter two. |
+| `scripts/backup_production_db.sh` | Backs up the live `words.db` to `~/Backups/word-bank/` over ssh: a `VACUUM INTO` copy inside the container (a plain file copy misses the WAL and comes out empty), then an integrity and word-count check before keeping it. |
 | `scripts/test-rate-limit.ts` | Integration test for both rate limiters: spins up a throwaway Express app on an ephemeral port with the real limiters wired in and drives it with real `fetch()` calls, including a check that `Cf-Connecting-Ip` takes priority over `X-Forwarded-For`. |
 
 ## Endpoints
