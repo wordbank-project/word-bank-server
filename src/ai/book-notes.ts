@@ -67,19 +67,36 @@ export function isBookNotesCached(notes: string, language: string, book: BookInf
  */
 
 function bookNotesPrompt(notes: string, language: string, book: BookInfo): string {
-  const byAuthor = book.author ? ` by ${book.author}` : "";
+  const byAuthorName: string = book.author ? ` by ${book.author}` : "";
+  const lines: string[] = book.title
+    ? [
+      `I am reading the book "${book.title}"${byAuthorName}. These are my own notes on what I have read so far:`,
+      `"""${notes}"""`,
+      "Explain the meaning behind my notes: the themes, the significance, or how the events can be interpreted.",
+      // Only correct the reader when the model really knows the book; a confident but wrong
+      // "correction" is worse than none.
+      "Only if you clearly know this book: point out anything in my notes that gets the story wrong, " +
+      "or an important step I skipped between events my notes already mention. If you are not sure you know it, " +
+      "do not comment on accuracy at all.",
+    ]
+    : [
+      "These are my own notes on a book I am reading, about what I have read so far:",
+      `"""${notes}"""`,
+      "Explain the meaning behind my notes: the themes, the significance, or how the events can be interpreted.",
+    ];
 
   return [
-    `I am currently reading the book "${book.title}${byAuthor}".`,
-    `These are my personal notes about the book: ${notes}`,
+    ...lines,
+    // The reader may still be mid-book, so nothing past the latest event in the notes.
+    "No spoilers: never mention or hint at anything that happens after the latest event in my notes. " +
+    "That includes names, identities, or secrets of characters that I would not know yet at that point.",
+    `Respond in the language with ISO 639 code "${language}".`,
     // The app keeps this reply's line breaks and renders **bold**/*italic* and "- " bullets
     // (see FormattedText.tsx in word-bank-app), so lists are fine here — unlike the
     // single-paragraph sentence analysis in analyze.ts.
-    `Please explain the meaning behind my notes, including the themes, significance, or interpretation of the events described. 
-    If you are familiar with the book, please also point out any inaccuracies or important events that may have been skipped in my notes. 
-    Please respond in ${language} and use only plain text with **bold**, *italic*, and "- " bullet lists for formatting. 
-    Do not include any preamble, quotes, headings, tables, links, code, or horizontal rules.`
-  ].join(" ");
+    'Use only plain text with **bold**, *italic*, and "- " bullet lists for formatting. ' +
+    "Do not include any preamble, headings, tables, links, code, or horizontal rules.",
+  ].join("\n");
 }
 
 /**

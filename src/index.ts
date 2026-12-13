@@ -160,10 +160,12 @@ app.get("/v1/suggestions", async (req: Request, res: Response) => {
  * @param {Request} req The incoming request; `lang` query param selects the language, body is `{ text }`.
  * @param {Response} res The response used to send the result.
  * @returns {Promise<void>} Returns nothing; sends the JSON explanation, a `400`, a `429`, or a `500`.
- * @example POST http://localhost:4000/v1/analyze?lang=nl
+ * @example POST http://localhost:4000/v1/analyze/sentences?lang=nl
  *
  */
-app.post("/v1/analyze/sentences", analyzeRateLimiter, async (req: Request, res: Response) => {
+// "/v1/analyze" is the old name of this route. Keep it: the v1.0.0-beta.1 Android app still
+// calls it, and installed apps can't be updated from here.
+app.post(["/v1/analyze/sentences", "/v1/analyze"], analyzeRateLimiter, async (req: Request, res: Response) => {
   const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
   if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
     res.status(400).json({ success: false, error: "Invalid lang parameter given" });
