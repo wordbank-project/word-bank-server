@@ -106,6 +106,8 @@ npm run seed-test-words        # POST a batch of test words to a running server
 npm run delete-test-words      # remove exactly that seeded batch
 npm run delete-word -- <word> [word2] ...   # delete arbitrary word(s), no server needed
 npm run test-rate-limit   # integration test: real Express app + real fetch() calls, no server needed
+./scripts/backup_production_db.sh       # back up the live database (see below)
+./scripts/deploy_production_server.sh   # back up, build, ship and restart production; rolls back if unhealthy
 ```
 
 ## Backing up the database
