@@ -1,8 +1,5 @@
-// Dev/test convenience: deletes one or more arbitrary words directly from
-// the database, by name. Unlike delete-test-words.ts (which only removes the
-// fixed seed list), this takes any word(s) given on the command line. Talks to the
-// database file directly (via words.ts's deleteWords), so it works even if
-// the server isn't running. IRREVERSIBLE.
+// Dev/test: deletes any words given on the command line. Works on the database file
+// directly, so the server can be off. Irreversible.
 //
 // Usage:
 //   npm run delete-word -- badword anotherword

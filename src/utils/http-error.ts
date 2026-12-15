@@ -15,10 +15,8 @@ export class HttpError extends Error {
  * If the error is an instance of HttpError, it sends the error's status and message.
  * Otherwise, it logs the error and sends a generic 500 (Internal Server Error) response.
  *
- * @param {unknown} err The caught error.
- * @param {Response} res The response to send on.
- * @returns {void} Returns nothing; sends the response.
- *
+ * @param err - The caught error.
+ * @param res - The response to send on.
  */
 export function sendErrorResponse(err: unknown, res: Response): void {
   if (err instanceof HttpError) {

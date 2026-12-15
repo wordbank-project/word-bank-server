@@ -4,13 +4,12 @@ import type { Request, RequestHandler } from "express";
 const WINDOW_MS = 60_000; // 1 minute in milliseconds
 
 /**
- * If parsedLimit is a real, finite (not NaN and not Infinity) number and it's greater than 0, 
- * use it — otherwise fall back to the default limit.
+ * Reads a limit from an env var, falling back to the default unless it's a finite number
+ * above 0.
  *
- * @param {string | undefined} rawValue The raw env var value.
- * @param {number} fallbackLimit The default limit to use otherwise.
- * @returns {number} The resolved per-minute limit.
- *
+ * @param rawValue - The raw env var value.
+ * @param fallbackLimit - The default limit to use otherwise.
+ * @returns The resolved per-minute limit.
  */
 function resolveLimit(rawValue: string | undefined, fallbackLimit: number): number {
   const parsedLimit = Number(rawValue);
@@ -18,13 +17,11 @@ function resolveLimit(rawValue: string | undefined, fallbackLimit: number): numb
 }
 
 /**
- * Identifies the request for rate-limiting, preferring Cloudflare's
- * get the `Cf-Connecting-Ip` Cloudflare header when present,
- * if not present we use `req.ip` - otherwise (e.g. local development, no Cloudflare in front as a proxy).
+ * Identifies the client for rate limiting: by Cloudflare's `Cf-Connecting-Ip` header, or
+ * by `req.ip` when there is no Cloudflare in front (e.g. local development).
  *
- * @param {Request} req The incoming request.
- * @returns {string} The key to put this request under.
- *
+ * @param req - The incoming request.
+ * @returns The key to put this request under.
  */
 function getClientIpAddress(req: Request): string {
   const cloudflareConnectingIpHeader = req.headers["cf-connecting-ip"];
@@ -38,9 +35,8 @@ function getClientIpAddress(req: Request): string {
  * Builds a per-IP rate limiter with the given limit,
  * returning it as Express middleware we can use.
  *
- * @param {number} rateLimitAmount Amount of requests allowed per IP per 60-second window.
- * @returns {RequestHandler} Express middleware — placed before a route handler.
- *
+ * @param rateLimitAmount - Amount of requests allowed per IP per 60-second window.
+ * @returns Express middleware — placed before a route handler.
  */
 function createRateLimiter(rateLimitAmount: number): RequestHandler {
   return rateLimit({

@@ -1,9 +1,7 @@
 /// <reference types="node" />
 
-// Integration test for src/middleware/rate-limit.ts's two limiters.
-// Exercises them over real HTTP, confirming that each limiter allows the
-// expected number of requests per minute, blocks over-limit requests, and
-// keeps each IP's budget separate from other IPs.
+// Integration test for src/middleware/rate-limit.ts, over real HTTP: each limiter must
+// allow its requests per minute, block the rest, and keep IPs separate.
 //
 // Usage:
 //   npm run test-rate-limit
@@ -17,14 +15,12 @@ const WORDS_LIMIT = 30;
 let failures = 0;
 
 /**
- * Test function that asserts that `actual` matches `expected`, 
+ * Test function that asserts that `actual` matches `expected`,
  * logging and counting a failure otherwise.
  *
- * @param {string} label What this check is verifying.
- * @param {unknown} actual The actual value produced by the code under test.
- * @param {unknown} expected The expected value it should equal.
- * @returns {void} Returns nothing; logs a pass/fail line.
- *
+ * @param label - What this check is verifying.
+ * @param actual - The actual value produced by the code under test.
+ * @param expected - The expected value it should equal.
  */
 function assertEqual(label: string, actual: unknown, expected: unknown): void {
   if (actual === expected) {
@@ -39,11 +35,10 @@ function assertEqual(label: string, actual: unknown, expected: unknown): void {
  * Sends one GET request to the server with the given IP-identifying
  * headers faked.
  *
- * @param {string} base The server's base URL.
- * @param {string} path The path to request.
- * @param {Record<string, string>} headers The headers to fake.
- * @returns {Promise<number>} The response's HTTP status code.
- *
+ * @param base - The server's base URL.
+ * @param path - The path to request.
+ * @param headers - The headers to fake.
+ * @returns The response's HTTP status code.
  */
 async function hitServerWithHeaders(base: string, path: string, headers: Record<string, string>): Promise<number> {
   const res = await fetch(`${base}${path}`, { headers });
@@ -54,11 +49,10 @@ async function hitServerWithHeaders(base: string, path: string, headers: Record<
  * Sends one GET request to the test server, faking the caller's IP via
  * `X-Forwarded-For` so each simulated client gets its own rate-limit budget.
  *
- * @param {string} base The test server's base URL.
- * @param {string} path The path to request.
- * @param {string} ip The IP to simulate.
- * @returns {Promise<number>} The response's HTTP status code.
- *
+ * @param base - The test server's base URL.
+ * @param path - The path to request.
+ * @param ip - The IP to simulate.
+ * @returns The response's HTTP status code.
  */
 async function hitServer(base: string, path: string, ip: string): Promise<number> {
   return hitServerWithHeaders(base, path, { "X-Forwarded-For": ip });
@@ -69,12 +63,10 @@ async function hitServer(base: string, path: string, ip: string): Promise<number
  * fresh IP should succeed, the next two should be blocked, and a different
  * IP's budget should stay unaffected.
  *
- * @param {string} base The test server's base URL.
- * @param {string} name Label for this limiter, used in log output.
- * @param {string} path The route this limiter guards.
- * @param {number} limit The number of requests it should allow per minute.
- * @returns {Promise<void>} Returns nothing; logs each check.
- *
+ * @param base - The test server's base URL.
+ * @param name - Label for this limiter, used in log output.
+ * @param path - The route this limiter guards.
+ * @param limit - The number of requests it should allow per minute.
  */
 async function checkRateLimiter(base: string, name: string, path: string, limit: number): Promise<void> {
   const ip = `203.0.113.${limit}`; // distinct fake IP per limiter, so tests don't collide
@@ -90,14 +82,9 @@ async function checkRateLimiter(base: string, name: string, path: string, limit:
 }
 
 /**
- * Confirms `Cf-Connecting-Ip` takes priority over `X-Forwarded-For`: requests
- * sharing one `Cf-Connecting-Ip` but each with a *different* `X-Forwarded-For`
- * should still share one budget, and a different `Cf-Connecting-Ip` should
- * get its own independent budget even while reusing an old `X-Forwarded-For`.
+ * Confirms `Cf-Connecting-Ip` takes priority over `X-Forwarded-For` when both are sent.
  *
- * @param {string} base The test server's base URL.
- * @returns {Promise<void>} Returns nothing; logs each check.
- *
+ * @param base - The test server's base URL.
  */
 async function checkCloudFlaringIpPreference(base: string): Promise<void> {
   const cfIp = "203.0.113.77";
@@ -139,9 +126,6 @@ async function checkCloudFlaringIpPreference(base: string): Promise<void> {
  * Main entry point: spins up a throwaway Express app with the real limiters
  * wired in, then drives it with real fetch() calls to confirm the limiters
  * behave as expected.
- *
- * @returns {Promise<void>} Returns nothing; logs each check.
- *
  */
 async function main(): Promise<void> {
   const app = express();

@@ -40,13 +40,14 @@ const serverOrigin = `http://localhost:${selectedPort}`;
 app.use(createRequestLogger(serverOrigin));
 
 /**
- * A simple health check endpoint to verify that the server REST API is running and reachable.
+ * Health check: confirms the API is running, and links to the words route.
  *
- * @param {Request} _req The incoming request;.
- * @param {Response} res The response used to send the result.
- * @returns {void} Returns nothing; sends `{ success: true }` to test that the server is running.
- * @example GET http://localhost:4000/v1
- * 
+ * @param req - Used to build that link.
+ *
+ * @example
+ * ```
+ * GET http://localhost:4000/v1
+ * ```
  */
 app.get("/v1", (req: Request, res: Response) => {
   const baseUrl = `${req.protocol}://${req.get("host")}/v1`;
@@ -54,18 +55,18 @@ app.get("/v1", (req: Request, res: Response) => {
 });
 
 /**
- * Validates and saves a submitted word, along with any optional dictionary
- * metadata, incrementing its count if it was already saved.
+ * Saves a word with its optional dictionary values, or raises its count if it was
+ * already saved.
  *
- * Rate limited (see middleware/rate-limit.ts) — the limiter runs before this
- * handler, so an over-limit request never even reaches the validation below.
+ * @remarks
+ * Rate limited. Sends `{ success: true }`, or a `400`, `429` or `500`.
  *
- * @param {Request} req The incoming request; body is `{ word, definition?, partOfSpeech?, phonetic? }`.
- * @param {Response} res The response used to send the result.
- * @returns {void} Returns nothing; sends `{ success: true }`, a `400`, a `429`, or a `500`
- * (an unexpected error is caught below and sent via sendErrorResponse.
- * @example POST http://localhost:4000/v1/words
+ * @param req - The body is `{ word, definition?, partOfSpeech?, phonetic? }`.
  *
+ * @example
+ * ```
+ * POST http://localhost:4000/v1/words
+ * ```
  */
 app.post("/v1/words", wordsRateLimiter, (req: Request, res: Response) => {
   try {
@@ -89,16 +90,18 @@ app.post("/v1/words", wordsRateLimiter, (req: Request, res: Response) => {
 });
 
 /**
- * Returns the recent or most-saved words, for the marketing site's
- * floating-words animation and word wall. With `includeTotal=true` the list is
- * wrapped as `{ totalCount, words }`; without it the body stays a bare array,
- * which already-installed app versions depend on (they check `Array.isArray`).
+ * Returns the recent or most-saved words, for the marketing site and the app.
  *
- * @param {Request} req The incoming request; `limit` and `order` control paging/sort, `includeTotal=true` adds the total word count.
- * @param {Response} res The response used to send the word list as JSON.
- * @returns {void} Returns nothing; sends the JSON array, or `{ totalCount, words }` when requested.
- * @example GET http://localhost:4000/v1/words?order=top&limit=120&includeTotal=true
- * 
+ * @remarks
+ * Sends a bare array, or `{ totalCount, words }` with `includeTotal=true`. Keep the bare
+ * array as the default: installed app versions check `Array.isArray`.
+ *
+ * @param req - Query: `limit`, `order` (`top` or `recent`) and `includeTotal`.
+ *
+ * @example
+ * ```
+ * GET http://localhost:4000/v1/words?order=top&limit=120&includeTotal=true
+ * ```
  */
 app.get("/v1/words", (req: Request, res: Response) => {
   let amountOfWords = Number(req.query.limit ?? 100);
@@ -118,20 +121,18 @@ app.get("/v1/words", (req: Request, res: Response) => {
 });
 
 /**
- * Returns AI-generated word/book/sentence suggestions for the app's typewriter
- * placeholders (see suggestions.ts). Without `GROQ_API_KEY` returns empty
- * arrays so the app falls back to its built-in lists. Any other failure (a
- * Groq-side rate limit, an unexpected error) is caught below and sent via
- * sendErrorResponse.
- * Default is English (`lang=en`), but any ISO 639 language code is accepted (e.g. `lang=nl`).
- * Sends an `X-Cache: HIT`/`MISS` response header so a browser can tell, without timing the
- * request, whether this language was already cached (see suggestions.ts).
+ * Returns AI-generated words, books and sentences for the app's placeholders.
  *
- * @param {Request} req The incoming request; `lang` query param selects the language.
- * @param {Response} res The response used to send the suggestion pair.
- * @returns {Promise<void>} Returns nothing; sends the JSON suggestion pair, a `400`, a `429`, or a `500`.
- * @example GET http://localhost:4000/v1/suggestions?lang=nl
+ * @remarks
+ * Sends empty lists without `GROQ_API_KEY`, or a `400`, `429` or `500` on failure. The
+ * `X-Cache` header (`HIT` or `MISS`) tells whether the language was already cached.
  *
+ * @param req - Query: `lang`, an ISO 639 code. Defaults to `en`.
+ *
+ * @example
+ * ```
+ * GET http://localhost:4000/v1/suggestions?lang=nl
+ * ```
  */
 app.get("/v1/suggestions", async (req: Request, res: Response) => {
   const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
@@ -149,19 +150,18 @@ app.get("/v1/suggestions", async (req: Request, res: Response) => {
 });
 
 /**
- * Explains what a submitted sentence means, in plain language (see analyze.ts).
- * Without `GROQ_API_KEY` returns `{ meaning: null }`. Any other failure (a Groq-side rate
- * limit, an unexpected error) is caught below and sent via sendErrorResponse.
- * Rate limited (see middleware/rate-limit.ts) — the limiter runs before this handler,
- * so an over-limit request never even reaches the validation below.
- * Sends an `X-Cache: HIT`/`MISS` response header so a browser can tell, without timing the
- * request, whether this exact (language, sentence) pair was already cached (see analyze.ts).
+ * Explains what a sentence means, in plain language.
  *
- * @param {Request} req The incoming request; `lang` query param selects the language, body is `{ text }`.
- * @param {Response} res The response used to send the result.
- * @returns {Promise<void>} Returns nothing; sends the JSON explanation, a `400`, a `429`, or a `500`.
- * @example POST http://localhost:4000/v1/analyze/sentences?lang=nl
+ * @remarks
+ * Rate limited. Sends `{ meaning }`, which is `null` without `GROQ_API_KEY`, or a `400`,
+ * `429` or `500`. The `X-Cache` header tells whether the sentence was already cached.
  *
+ * @param req - Query: `lang`. The body is `{ text }`.
+ *
+ * @example
+ * ```
+ * POST http://localhost:4000/v1/analyze/sentences?lang=nl
+ * ```
  */
 // "/v1/analyze" is the old name of this route. Keep it: the v1.0.0-beta.1 Android app still
 // calls it, and installed apps can't be updated from here.
@@ -187,20 +187,18 @@ app.post(["/v1/analyze/sentences", "/v1/analyze"], analyzeRateLimiter, async (re
 });
 
 /**
- * Explains the meaning behind a reader's own notes about a book — themes/significance, not
- * a restatement of the notes (see book-notes.ts). When `title` (and optionally `author`) is
- * given, it also points out mistakes or skipped events in the notes, without spoilers. Without `GROQ_API_KEY` returns
- * `{ meaning: null }`. Any other failure (a Groq-side rate limit, an unexpected error) is
- * caught below and sent via sendErrorResponse.
- * Rate limited (see middleware/rate-limit.ts) — the limiter runs before this handler,
- * so an over-limit request never even reaches the validation below.
- * Sends an `X-Cache: HIT`/`MISS` response header, same reasoning as `/v1/analyze/sentences`.
+ * Explains the meaning behind a reader's notes about a book. With a `title`, it also
+ * points out mistakes or skipped events, without spoilers.
  *
- * @param {Request} req The incoming request; `lang` query param selects the language, body is `{ notes, title?, author? }`.
- * @param {Response} res The response used to send the result.
- * @returns {Promise<void>} Returns nothing; sends the JSON explanation, a `400`, a `429`, or a `500`.
- * @example POST http://localhost:4000/v1/analyze/book-notes?lang=nl
+ * @remarks
+ * Rate limited. Same responses and `X-Cache` header as `/v1/analyze/sentences`.
  *
+ * @param req - Query: `lang`. The body is `{ notes, title?, author? }`.
+ *
+ * @example
+ * ```
+ * POST http://localhost:4000/v1/analyze/book-notes?lang=nl
+ * ```
  */
 app.post("/v1/analyze/book-notes", bookNotesRateLimiter, async (req: Request, res: Response) => {
   const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";

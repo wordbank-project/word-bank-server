@@ -2,15 +2,11 @@ import { LRUCache } from "lru-cache";
 
 import { completeChat, hasLlmKeyConfigured } from "./llm.js";
 
-// AI-generated plain-language sentence explanations for the app's "Analyze a sentence"
-//
-// Cached in memory, keyed by (language, sentence) — a hit needs both to match exactly.
-// Repeats are common: the app's "TRY ONE SENTENCE" picker draws from /v1/suggestions'
-// cached-per-language sentence list (see suggestions.ts), so many users end up analyzing
-// the same handful of sentences.
-//
-// No TTL, unlike suggestions.ts — an explanation never goes stale, so it's reused.
+// Plain-language sentence explanations for the app's "Analyze a sentence".
 // Without GROQ_API_KEY the feature is off and callers get null.
+//
+// Cached in memory per (language, sentence). Repeats are common, since the app suggests
+// the same example sentences to everyone. No TTL: an explanation never goes stale.
 const MAX_CACHE_ENTRIES = Number(process.env.ANALYZE_CACHE_MAX_ENTRIES) || 500;
 
 const cache = new LRUCache<string, string>({ max: MAX_CACHE_ENTRIES });
@@ -18,11 +14,10 @@ const cache = new LRUCache<string, string>({ max: MAX_CACHE_ENTRIES });
 /**
  * Builds the cache key for a (language, sentence) pair.
  *
- * @param {string} language The ISO 639 language code the explanation is in.
- * @param {string} sentence The sentence being explained.
- * @returns {string} The cache key. Safe to join with a colon — language 
+ * @param language - The ISO 639 language code the explanation is in.
+ * @param sentence - The sentence being explained.
+ * @returns The cache key. Safe to join with a colon — language
  * is already regex-validated to `^[a-z]{2,3}$` before reaching this function, so it can never contain one.
- *
  */
 function createLanguageSentenceCacheKey(language: string, sentence: string): string {
   return `${language}:${sentence}`;
@@ -33,10 +28,9 @@ function createLanguageSentenceCacheKey(language: string, sentence: string): str
  * without triggering a live call if it isn't. Used by index.ts to set the `X-Cache`
  * response header.
  *
- * @param {string} sentence The sentence being explained.
- * @param {string} language The ISO 639 language code the explanation is in.
- * @returns {boolean} `true` if a cached explanation exists for this exact pair.
- *
+ * @param sentence - The sentence being explained.
+ * @param language - The ISO 639 language code the explanation is in.
+ * @returns `true` if a cached explanation exists for this exact pair.
  */
 export function isAnalysisCached(sentence: string, language: string): boolean {
   return cache.has(createLanguageSentenceCacheKey(language, sentence));
@@ -45,10 +39,9 @@ export function isAnalysisCached(sentence: string, language: string): boolean {
 /**
  * Builds the prompt asking the model to explain a sentence in plain language.
  *
- * @param {string} sentence The sentence to explain.
- * @param {string} language The ISO 639 language code to respond in.
- * @returns {string} The full prompt text.
- *
+ * @param sentence - The sentence to explain.
+ * @param language - The ISO 639 language code to respond in.
+ * @returns The full prompt text.
  */
 function analysisPrompt(sentence: string, language: string): string {
   return [
@@ -67,10 +60,9 @@ function analysisPrompt(sentence: string, language: string): string {
  * Asks the model to explain a sentence in plain language, serving a cached explanation for
  * the same (language, sentence) pair when one exists, otherwise calling the model normally.
  *
- * @param {string} sentence The sentence to explain.
- * @param {string} language The ISO 639 language code to respond in.
- * @returns {Promise<string | null>} The explanation, or `null` if the LLM is disabled or the reply was empty.
- *
+ * @param sentence - The sentence to explain.
+ * @param language - The ISO 639 language code to respond in.
+ * @returns The explanation, or `null` if the LLM is disabled or the reply was empty.
  */
 export async function analyzeSentence(sentence: string, language: string): Promise<string | null> {
   const key = createLanguageSentenceCacheKey(language, sentence);

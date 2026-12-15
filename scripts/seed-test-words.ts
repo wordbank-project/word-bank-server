@@ -1,14 +1,10 @@
 /// <reference types="node" />
 
-// Dev/test convenience: POSTs a batch of distinct words to a running server so
-// you have something to look at in GET /words, GET /stats, and the site's
-// FloatingWords/WordWall components without manually saving words from
-// the app one at a time. Pairs with `npm run delete-test-words`, which removes
-// exactly this same word list (see scripts/data/seed-data.ts) rather than
-// wiping the entire table.
+// Dev/test: sends a batch of words to a running server, so GET /words and the site's
+// word components have something to show. Undo with `npm run delete-test-words`.
 //
 // Usage:
-//   npm run seed-test-words            # sends all words below
+//   npm run seed-test-words            # sends all words
 //   npm run seed-test-words -- 10      # sends only the first 10
 
 import { SEED_WORDS } from "./seed-data.js";
@@ -18,9 +14,8 @@ const BASE_API_URL = process.env.API_URL ?? "http://localhost:4000/v1";
 /**
  * Sends an amount of words to the running server, logging each response.
  *
- * @param {number} count How many words to send (from the start of SEED_WORDS).
- * @returns {Promise<void>} Resolves when all requests have completed.
- *
+ * @param count - How many words to send (from the start of SEED_WORDS).
+ * @returns Resolves when all requests have completed.
  */
 async function seedWords(count: number): Promise<void> {
   const amountOfWords = SEED_WORDS.slice(0, count);
