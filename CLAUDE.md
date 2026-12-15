@@ -122,19 +122,23 @@ something used maybe once in a while:
 - **Every `if`/`for`/`while` body is braced**, even single-statement ones — no one-liners
   like `if (x) return null;`. This is enforced by ESLint's `curly: ["error", "all"]` rule
   in [`eslint.config.js`](eslint.config.js); run `npm run lint` before committing.
-- **JSDoc on every exported function, and every function with parameters even if it
-  isn't exported** — a prose summary plus a described `@param`/`@returns` for each, even
-  when the type is already declared natively and the tag is technically redundant. This
-  also covers `index.ts`'s route handlers: they're inline callbacks, not exports, but they
-  take `req`/`res` params, so they get the same treatment — match the existing comments
-  there. Match the existing comments in `words.ts`/`suggestions.ts`/`llm.ts` too.
-  End every JSDoc block with a blank `* ` line right after the last `@returns` line, before
-  the closing `*/` — e.g.:
+- **A [TSDoc](https://tsdoc.org/) comment on every function**, shared with `word-bank-app` and
+  `word-bank-site`. `npm run lint` checks the syntax (`tsdoc/syntax`).
+  - Summary of one or two sentences; on one line if that's all there is.
+  - `@param name - Description.` and `@returns Description.`, without types in braces. No
+    `@returns` for `void`.
+  - `@remarks` for what a caller must know beyond that: 4 lines at most.
+  - No blank `*` line before the closing `*/`.
+  - **Route handlers** in `index.ts`: skip `res`, name the responses in `@remarks`, and end with
+    an `@example` request in a fenced block.
+  - `//` comments say *why*, in about 4 lines. Longer background goes in a `.md` file.
   ```ts
   /**
-   * ...
-   * @returns {string} ...
-   * 
+   * Checks whether an explanation for this sentence is already cached.
+   *
+   * @param sentence - The sentence being explained.
+   * @param language - The ISO 639 language code the explanation is in.
+   * @returns `true` if a cached explanation exists for this exact pair.
    */
   ```
 - Prefer small, single-purpose modules over one large file — `llm.ts` only knows how to
