@@ -10,9 +10,8 @@ const WORD_BANK_BRAND_BLUE = "#208AEF";
  * green for success, cyan for redirects, yellow for client errors, red for
  * server errors.
  *
- * @param {string} status The status code token's raw string value.
- * @returns {string} The status code, wrapped in the matching color.
- * 
+ * @param status - The status code token's raw string value.
+ * @returns The status code, wrapped in the matching color.
  */
 function colorStatus(status: string): string {
   const code = Number(status);
@@ -33,9 +32,8 @@ function colorStatus(status: string): string {
  * "METHOD baseUrl/path STATUS N ms", with the method/path in the Word Bank
  * brand blue and the status colored by outcome.
  *
- * @param {string} baseUrl The API's base URL, prefixed onto the logged path.
- * @returns {RequestHandler} The morgan middleware to pass to `app.use()`.
- * 
+ * @param baseUrl - The API's base URL, prefixed onto the logged path.
+ * @returns The morgan middleware to pass to `app.use()`.
  */
 export function createRequestLogger(baseUrl: string): RequestHandler {
   return morgan((tokens, req, res) => {
@@ -51,9 +49,7 @@ export function createRequestLogger(baseUrl: string): RequestHandler {
  * Logs the server's listening URL in the Word Bank brand blue, matching the
  * request logger's coloring.
  *
- * @param {string} url The URL the server is listening on.
- * @returns {void} Returns nothing; writes one line to the console.
- * 
+ * @param url - The URL the server is listening on.
  */
 export function logListening(url: string): void {
   console.log(chalk.hex(WORD_BANK_BRAND_BLUE)(`Server listening on: ${url}`));

@@ -32,28 +32,26 @@ if (GROQ_API_KEY && CEREBRAS_API_KEY) {
 /**
  * True when an API key is configured, i.e. the AI features are enabled.
  *
- * @returns {boolean} `true` if `GROQ_API_KEY` is set.
- *
+ * @returns `true` if `GROQ_API_KEY` is set.
  */
 export function hasLlmKeyConfigured(): boolean {
     return Boolean(GROQ_API_KEY);
 }
 
 /**
- * Calls one OpenAI-compatible chat-completions endpoint with `prompt` 
- * as the only user message and returns the model's raw text reply. 
+ * Calls one OpenAI-compatible chat-completions endpoint with `prompt`
+ * as the only user message and returns the model's raw text reply.
  * May throw (HTTP error, timeout, bad JSON) — callers treat any failure as "no data".
  *
- * @param {string} baseUrl The provider's chat-completions endpoint URL.
- * @param {string} apiKey The bearer token for that provider.
- * @param {string} modelName The model name to request.
- * @param {string} providerNameLabel Human-readable provider name, used only in the thrown error message.
- * @param {string} prompt The full prompt to send as the user message.
- * @param {boolean} json Whether to ask for JSON-object mode.
- * @param {number} maxTokens Maximum tokens the model may generate in its reply.
- * @param {number} timeoutMs How long to wait before aborting the request.
- * @returns {Promise<string>} The model's text reply, or `""` if the response had no content.
- *
+ * @param baseUrl - The provider's chat-completions endpoint URL.
+ * @param apiKey - The bearer token for that provider.
+ * @param modelName - The model name to request.
+ * @param providerNameLabel - Human-readable provider name, used only in the thrown error message.
+ * @param prompt - The full prompt to send as the user message.
+ * @param json - Whether to ask for JSON-object mode.
+ * @param maxTokens - Maximum tokens the model may generate in its reply.
+ * @param timeoutMs - How long to wait before aborting the request.
+ * @returns The model's text reply, or `""` if the response had no content.
  */
 async function callModelprovider(
     baseUrl: string,
@@ -95,15 +93,12 @@ async function callModelprovider(
 }
 
 /**
- * Calls the Groq AI service first; 
- * if Groq specifically returns a 429 and CEREBRAS_API_KEY is configured, 
- * retries once via the Cerebras AI service instead. 
- * Any other errors get thrown as-is.
+ * Sends a prompt to Groq. On a 429 it retries once via Cerebras, if CEREBRAS_API_KEY is
+ * set; any other error is thrown as-is.
  *
- * @param {string} prompt The full prompt to send as the user message.
- * @param {CompleteOptions} [options] Overrides for JSON mode, max tokens, and the abort timeout.
- * @returns {Promise<string>} The model's text reply, or `""` if the response had no content.
- *
+ * @param prompt - The full prompt to send as the user message.
+ * @param options - Overrides for JSON mode, max tokens, and the abort timeout.
+ * @returns The model's text reply, or `""` if the response had no content.
  */
 export async function completeChat(prompt: string, options: CompleteOptions = {}): Promise<string> {
     // Defaults json to false: analyze.ts wants human senteces (its prompt never says "json", 

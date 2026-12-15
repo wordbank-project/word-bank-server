@@ -1,4 +1,4 @@
-/** Word that is shown in the word wall in the marketing site **/
+/** Word that is shown in the word wall in the marketing site */
 
 export type FeedWord = {
     /** The saved word. */

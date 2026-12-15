@@ -1,8 +1,6 @@
-// Dev/test convenience: removes exactly the words scripts/seed-test-words.ts
-// adds (see scripts/data/seed-data.ts) — not every saved word — so this is
-// safe to run even if the database also has real words saved from the app.
-// Talks to the database file directly (via words.ts's deleteWords), so it
-// works even if the server isn't running. Irreversible for the seeded words.
+// Dev/test: deletes exactly the words seed-test-words.ts adds, so it's safe to run next
+// to real words. Works on the database file directly, so the server can be off.
+// Irreversible.
 //
 // Usage:
 //   npm run delete-test-words
