@@ -4,7 +4,8 @@
 // Both are OpenAI-compatible chat-completions endpoints.
 
 import chalk from "chalk";
-import { CompleteOptions } from "./complete-options.js";
+
+import { CompleteOptions } from "./model/complete-options.js";
 
 import { HttpError } from "../utils/http-error.js";
 
