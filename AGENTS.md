@@ -21,7 +21,7 @@ never written to disk.
 | [`src/ai/llm.ts`](src/ai/llm.ts) | The one function (`completeChat`) that calls Groq's OpenAI-compatible chat-completions endpoint, retrying once via Cerebras on a Groq `429` (if that retry fails too, Groq's `429` is rethrown so callers still see "rate limited"). `hasLlmKeyConfigured()` gates every AI code path. |
 | [`src/ai/complete-options.ts`](src/ai/complete-options.ts) | `CompleteOptions` — the `json`/`maxTokens`/`timeoutMs` overrides `completeChat` accepts. |
 | [`src/suggestion/suggestions.ts`](src/suggestion/suggestions.ts) | Builds the `/v1/suggestions` response: one prompt per list (`wordsPrompt`/`booksPrompt`/`sentencesPrompt`, fired together via `Promise.all` in `getSuggestionPair`), tolerant JSON-array extraction (`extractJsonArray`), `parseSuggestionList` validation for words/sentences (per `SuggestionKind`), and `parseBookList` for the structured `{ title, author, year }` book list. |
-| [`src/ai/analyze.ts`](src/ai/analyze.ts) | Builds the `/v1/analyze/sentences` response: one prompt, one live call to `completeChat`, no parsing needed since the reply is plain text. The prompt asks for a single paragraph with only inline **bold**/*italic*, since the app collapses this reply's line breaks. |
+| [`src/ai/sentence.ts`](src/ai/sentence.ts) | Builds the `/v1/analyze/sentences` response: one prompt, one live call to `completeChat`, no parsing needed since the reply is plain text. The prompt asks for a single paragraph with only inline **bold**/*italic*, since the app collapses this reply's line breaks. |
 | [`src/ai/book-notes.ts`](src/ai/book-notes.ts) | Builds the `/v1/analyze/book-notes` response: explains the themes/significance behind the notes and, when the title is given, points out mistakes or skipped events — spoiler-free, never past the latest event in the notes. The prompt allows **bold**, *italic* and `- ` bullets, since the app keeps this reply's line breaks. |
 | [`src/ai/book-info.ts`](src/ai/book-info.ts) | `BookInfo` — the optional `{ title, author }` sent with book notes. |
 | [`src/middleware/rate-limit.ts`](src/middleware/rate-limit.ts) | Builds `analyzeRateLimiter`/`wordsRateLimiter`/`bookNotesRateLimiter`, one `express-rate-limit` instance per limited route. Each keys requests off Cloudflare's tamper-proof `Cf-Connecting-Ip` header when present, falling back to `req.ip` otherwise — see "Rate limiting" below for why. In-memory only — resets on restart. |
@@ -74,7 +74,7 @@ at once. `/v1/analyze/sentences` caches per `(language, sentence)` pair, capped 
 suggestions, a sentence's explanation doesn't go stale, and repeats are more likely than
 "arbitrary user text" suggests: the app's suggested-sentence picker feeds from
 `/v1/suggestions`' cached `sentences` list, so many users can pick the same sentence within
-that cache's window (see `analyze.ts`). `/v1/analyze/book-notes` caches per
+that cache's window (see `sentence.ts`). `/v1/analyze/book-notes` caches per
 `(language, title, author, notes)`, capped at `BOOK_NOTES_CACHE_MAX_ENTRIES`, also no TTL —
 repeats are rarer (notes are personal), but it makes a retried request free. On top of the caches, 
 `llm.ts`'s `completeChat` retries once via Cerebras
@@ -85,7 +85,7 @@ still get "rate limited" rather than an unrelated error. Optional: unset, the en
 exactly as if this didn't exist.
 
 All AI routes also send an `X-Cache: HIT`/`MISS` response header, via `isSuggestionPairCached`
-(`suggestions.ts`), `isAnalysisCached` (`analyze.ts`) and `isBookNotesCached` (`book-notes.ts`) — each just peeks the relevant cache
+(`suggestions.ts`), `isAnalysisCached` (`sentence.ts`) and `isBookNotesCached` (`book-notes.ts`) — each just peeks the relevant cache
 (`.has(...)`) without consuming or mutating it, so a browser can confirm cache behavior
 directly in DevTools instead of having to compare request timings by hand. Worth knowing:
 since no cache is scoped per caller, an `X-Cache: HIT` on `/v1/analyze/sentences` tells any client

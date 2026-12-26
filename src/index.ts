@@ -5,7 +5,7 @@ import { upsertWord, getWords, countWords, sanitizeWord, sanitizeText, sanitizeO
 
 import { getSuggestionPair, isSuggestionPairCached } from "./suggestion/suggestions.js";
 
-import { analyzeSentence, isAnalysisCached } from "./ai/analyze.js";
+import { analyzeSentence, isAnalysisCached } from "./ai/sentence.js";
 import { analyzeBookNotes, isBookNotesCached } from "./ai/book-notes.js";
 
 import { sendErrorResponse } from "./utils/http-error.js";

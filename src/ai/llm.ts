@@ -101,7 +101,7 @@ async function callModelprovider(
  * @returns The model's text reply, or `""` if the response had no content.
  */
 export async function completeChat(prompt: string, options: CompleteOptions = {}): Promise<string> {
-    // Defaults json to false: analyze.ts wants human senteces (its prompt never says "json", 
+    // Defaults json to false: sentence.ts wants human senteces (its prompt never says "json", 
     // which JSON mode requires), and suggestions.ts wants a top-level JSON array, not the json object
     const { json = false, maxTokens = DEFAULT_MAX_TOKENS, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
 
