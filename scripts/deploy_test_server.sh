@@ -11,11 +11,11 @@
 #   - its own port:      4001 (the regular container keeps 4000)
 #   - its own volume:    words-data-test (test words never mix with real ones)
 #
-# Usage: ./scripts/test_on_pi.sh [host]
+# Usage: ./scripts/deploy_test_server.sh [host]
 # Examples:
-#   ./scripts/test_on_pi.sh                    # pi@192.168.0.223
-#   ./scripts/test_on_pi.sh 192.168.0.50       # user defaults to "pi" → pi@192.168.0.50
-#   ./scripts/test_on_pi.sh other@raspberrypi.local
+#   ./scripts/deploy_test_server.sh                    # pi@192.168.0.223
+#   ./scripts/deploy_test_server.sh 192.168.0.50       # user defaults to "pi" → pi@192.168.0.50
+#   ./scripts/deploy_test_server.sh other@raspberrypi.local
 #
 # You type the Pi's password ONCE: the script opens one shared SSH connection
 # up front (ControlMaster) and every later ssh/rsync call reuses it, then closes
@@ -64,11 +64,12 @@ ALLOWED_ORIGIN="${ALLOWED_ORIGIN:-https://word-bank-vault.netlify.app,http://loc
 ANALYZE_PER_MINUTE="${ANALYZE_PER_MINUTE:-10}"
 WORDS_PER_MINUTE="${WORDS_PER_MINUTE:-30}"
 BOOK_NOTES_PER_MINUTE="${BOOK_NOTES_PER_MINUTE:-10}"
+BOOK_REVIEW_PER_MINUTE="${BOOK_REVIEW_PER_MINUTE:-10}"
 
 # One shared SSH connection for the whole run: `ssh -M` opens it (the only
 # password prompt), every pi_ssh/rsync call below rides on it via ControlPath,
 # and the EXIT trap closes it again — even if a step fails.
-SSH_CONTROL_PATH="/tmp/test_on_pi_ssh_%r@%h:%p"
+SSH_CONTROL_PATH="/tmp/deploy_test_server_ssh_%r@%h:%p"
 SSH_OPTS=(-o ControlPath="$SSH_CONTROL_PATH")
 
 # Closes the shared connection (a no-op if it was never opened).
@@ -106,6 +107,7 @@ RUN_CMD="$(printf '%q ' docker run -d --name "$CONTAINER_NAME" --restart unless-
   -e "ANALYZE_PER_MINUTE=$ANALYZE_PER_MINUTE" \
   -e "WORDS_PER_MINUTE=$WORDS_PER_MINUTE" \
   -e "BOOK_NOTES_PER_MINUTE=$BOOK_NOTES_PER_MINUTE" \
+  -e "BOOK_REVIEW_PER_MINUTE=$BOOK_REVIEW_PER_MINUTE" \
   "$IMAGE_NAME")"
 pi_ssh "$RUN_CMD" >/dev/null
 
@@ -114,7 +116,7 @@ echo "==> Waiting for the server to come up..."
 # listening, and a Pi cold start can take a few seconds.
 HEALTHY=false
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  if pi_ssh "curl -sf http://localhost:$HOST_PORT/v1" > /tmp/test_on_pi_health_check.json 2>/dev/null; then
+  if pi_ssh "curl -sf http://localhost:$HOST_PORT/v1" > /tmp/deploy_test_server_health_check.json 2>/dev/null; then
     HEALTHY=true
     break
   fi
@@ -130,7 +132,7 @@ fi
 PI_IP="$(pi_ssh "hostname -I | awk '{print \$1}'" 2>/dev/null || echo "<pi-ip>")"
 
 echo "==> Healthy:"
-cat /tmp/test_on_pi_health_check.json
+cat /tmp/deploy_test_server_health_check.json
 echo
 echo
 echo "==> Test server: http://$PI_IP:$HOST_PORT/v1"
