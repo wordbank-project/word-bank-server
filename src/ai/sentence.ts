@@ -65,11 +65,11 @@ function analysisPrompt(sentence: string, language: string): string {
  * @returns The explanation, or `null` if the LLM is disabled or the reply was empty.
  */
 export async function analyzeSentence(sentence: string, language: string): Promise<string | null> {
-  const key = createLanguageSentenceCacheKey(language, sentence);
+  const key: string = createLanguageSentenceCacheKey(language, sentence);
 
   // Check if there is a saved sentence already with the language key.
   // If we there is, return it.
-  const cachedSentenceWithLanguage = cache.get(key);
+  const cachedSentenceWithLanguage: string | undefined = cache.get(key);
   if (cachedSentenceWithLanguage !== undefined) {
     return cachedSentenceWithLanguage;
   }
@@ -78,8 +78,8 @@ export async function analyzeSentence(sentence: string, language: string): Promi
     return null;
   }
 
-  const reply = await completeChat(analysisPrompt(sentence, language));
-  const sentenceMeaning = reply.trim();
+  const reply: string = await completeChat(analysisPrompt(sentence, language));
+  const sentenceMeaning: string = reply.trim();
 
   // Never cache a failed/empty generation.
   if (sentenceMeaning.length === 0) {
