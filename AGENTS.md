@@ -24,7 +24,7 @@ never written to disk.
 | [`src/ai/sentence.ts`](src/ai/sentence.ts) | Builds the `/v1/analyze/sentences` response: one prompt, one live call to `completeChat`, no parsing needed since the reply is plain text. The prompt asks for a single paragraph with only inline **bold**/*italic*, since the app collapses this reply's line breaks. |
 | [`src/ai/book-notes.ts`](src/ai/book-notes.ts) | Builds the `/v1/analyze/book-notes` response: explains the themes/significance behind the notes and, when the title is given, points out mistakes or skipped events — spoiler-free, never past the latest event in the notes. The prompt allows **bold**, *italic* and `- ` bullets, since the app keeps this reply's line breaks. |
 | [`src/ai/book-info.ts`](src/ai/book-info.ts) | `BookInfo` — the optional `{ title, author }` sent with book notes. |
-| [`src/middleware/rate-limit.ts`](src/middleware/rate-limit.ts) | Builds `analyzeRateLimiter`/`wordsRateLimiter`/`bookNotesRateLimiter`, one `express-rate-limit` instance per limited route. Each keys requests off Cloudflare's tamper-proof `Cf-Connecting-Ip` header when present, falling back to `req.ip` otherwise — see "Rate limiting" below for why. In-memory only — resets on restart. |
+| [`src/middleware/rate-limit.ts`](src/middleware/rate-limit.ts) | Builds `sentenceRateLimiter`/`wordsRateLimiter`/`bookNotesRateLimiter`, one `express-rate-limit` instance per limited route. Each keys requests off Cloudflare's tamper-proof `Cf-Connecting-Ip` header when present, falling back to `req.ip` otherwise — see "Rate limiting" below for why. In-memory only — resets on restart. |
 | [`src/middleware/cors.ts`](src/middleware/cors.ts) | `parseAllowedOrigins` — turns the `ALLOWED_ORIGIN` env var into what the `cors` middleware expects. |
 | [`src/middleware/request-logger.ts`](src/middleware/request-logger.ts) | morgan + chalk request-logging middleware, colored in the Word Bank brand blue (`#208AEF`, the site/app's `--accent` token); status codes colored by outcome. |
 | [`src/index.ts`](src/index.ts) | Express app: middleware, routes. |
@@ -49,7 +49,7 @@ There is deliberately **no DELETE endpoint** — see "Deleting a word" below.
 
 `/v1/analyze/sentences`, `/v1/analyze/book-notes` and `/v1/words` are each rate limited per IP
 via independent 60s-window limiters built on [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit)
-(`ANALYZE_PER_MINUTE`, default 10; `BOOK_NOTES_PER_MINUTE`, default 10; `WORDS_PER_MINUTE`,
+(`SENTENCES_PER_MINUTE`, default 10; `BOOK_NOTES_PER_MINUTE`, default 10; `WORDS_PER_MINUTE`,
 default 30; all in-memory, resets on restart) — see [`src/middleware/rate-limit.ts`](src/middleware/rate-limit.ts). Each limiter
 is applied as route middleware (`app.post("/v1/words", wordsRateLimiter, ...)`), not a manual
 in-handler check, so an over-limit request never reaches the route handler at all.
@@ -155,7 +155,7 @@ something used maybe once in a while:
 | `SUGGESTIONS_MODEL` | `openai/gpt-oss-120b` | Groq model used by every AI endpoint. |
 | `CEREBRAS_API_KEY` | *(unset)* | Optional fallback: retries once via Cerebras when Groq returns a `429`. Free at [cloud.cerebras.ai](https://cloud.cerebras.ai). Leave unset to keep today's behavior (a Groq `429` surfaces as-is). |
 | `CEREBRAS_MODEL` | `gpt-oss-120b` | Cerebras model used for the fallback retry. Cerebras's free-tier catalog shifts over time — verify this is still available before relying on it. |
-| `ANALYZE_PER_MINUTE` | `10` | Per-IP `/v1/analyze/sentences` requests per minute before `429`. |
+| `SENTENCES_PER_MINUTE` | `10` | Per-IP `/v1/analyze/sentences` requests per minute before `429`. |
 | `BOOK_NOTES_PER_MINUTE` | `10` | Per-IP `/v1/analyze/book-notes` requests per minute before `429` (its own budget). |
 | `WORDS_PER_MINUTE` | `30` | Per-IP `/v1/words` requests per minute before `429`. |
 | `SUGGESTIONS_CACHE_TTL_MS` | `900000` (15 min) | How long a `/v1/suggestions` result is cached in memory per language before the next request calls Groq live again. |

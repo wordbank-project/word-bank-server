@@ -7,9 +7,9 @@
 //   npm run test-rate-limit
 
 import express from "express";
-import { analyzeRateLimiter, wordsRateLimiter } from "../src/middleware/rate-limit.js";
+import { sentenceRateLimiter, wordsRateLimiter } from "../src/middleware/rate-limit.js";
 
-const ANALYZE_LIMIT = 10;
+const SENTENCES_LIMIT = 10;
 const WORDS_LIMIT = 30;
 
 let failures = 0;
@@ -130,7 +130,7 @@ async function checkCloudFlaringIpPreference(base: string): Promise<void> {
 async function main(): Promise<void> {
   const app = express();
   app.set("trust proxy", true); // so X-Forwarded-For above simulates distinct IPs, like production
-  app.get("/analyze", analyzeRateLimiter, (_req, res) => res.status(200).json({ ok: true }));
+  app.get("/analyze", sentenceRateLimiter, (_req, res) => res.status(200).json({ ok: true }));
   app.get("/words", wordsRateLimiter, (_req, res) => res.status(200).json({ ok: true }));
 
   const server = app.listen(0);
@@ -139,12 +139,12 @@ async function main(): Promise<void> {
   const port = typeof address === "object" && address !== null ? address.port : 0;
   const base = `http://localhost:${port}`;
 
-  await checkRateLimiter(base, "analyzeRateLimiter", "/analyze", ANALYZE_LIMIT);
+  await checkRateLimiter(base, "sentenceRateLimiter", "/analyze", SENTENCES_LIMIT);
   await checkRateLimiter(base, "wordsRateLimiter", "/words", WORDS_LIMIT);
 
   assertEqual(
-    "analyzeRateLimiter and wordsRateLimiter don't share a budget",
-    await hitServer(base, "/words", `203.0.113.${ANALYZE_LIMIT}`), // an IP already blocked on the analyze limiter above
+    "sentenceRateLimiter and wordsRateLimiter don't share a budget",
+    await hitServer(base, "/words", `203.0.113.${SENTENCES_LIMIT}`), // an IP already blocked on the analyze limiter above
     200,
   );
 

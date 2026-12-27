@@ -41,7 +41,7 @@ if [[ -z "${GROQ_API_KEY:-}" ]]; then
 fi
 
 ALLOWED_ORIGIN="${ALLOWED_ORIGIN:-https://word-bank-vault.netlify.app,http://localhost:8081}"
-ANALYZE_PER_MINUTE="${ANALYZE_PER_MINUTE:-10}"
+SENTENCES_PER_MINUTE="${SENTENCES_PER_MINUTE:-10}"
 WORDS_PER_MINUTE="${WORDS_PER_MINUTE:-30}"
 
 echo "==> Pulling latest code on $PI_HOST..."
@@ -61,7 +61,7 @@ ssh "$PI_HOST" "docker run -d --name $CONTAINER_NAME --restart unless-stopped \
   -e ALLOWED_ORIGIN=$ALLOWED_ORIGIN \
   -e GROQ_API_KEY=$GROQ_API_KEY \
   -e CEREBRAS_API_KEY=${CEREBRAS_API_KEY:-} \
-  -e ANALYZE_PER_MINUTE=$ANALYZE_PER_MINUTE -e WORDS_PER_MINUTE=$WORDS_PER_MINUTE \
+  -e SENTENCES_PER_MINUTE=$SENTENCES_PER_MINUTE -e WORDS_PER_MINUTE=$WORDS_PER_MINUTE \
   word-bank-server"
 
 echo "==> Waiting for the server to come up..."
