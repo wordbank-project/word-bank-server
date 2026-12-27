@@ -17,6 +17,8 @@
     "delete-word": "tsx --env-file-if-exists=.env scripts/delete-word.ts",
     "test-rate-limit": "tsx scripts/test-rate-limit.ts",
     "lint": "eslint .",
+    "format": "prettier --write src scripts eslint.config.js",
+    "format:check": "prettier --check src scripts eslint.config.js",
     "docs": "typedoc"
   },
   "dependencies": {
@@ -34,6 +36,7 @@
     "@types/node": "^24.13.3",
     "eslint": "^10.8.0",
     "eslint-plugin-tsdoc": "^0.5.4",
+    "prettier": "3.10.3",
     "tsx": "^4.19.0",
     "typedoc": "^0.28.20",
     "typedoc-plugin-missing-exports": "^4.1.4",

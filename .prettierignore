@@ -1,0 +1,5 @@
+dist/
+api-docs/
+data/
+package-lock.json
+*.md
