@@ -3,9 +3,10 @@
 A tiny Express + TypeScript + Node's built-in [`node:sqlite`](https://nodejs.org/api/sqlite.html)
 service that collects individual words added by users in the Word Bank app and serves an
 aggregated list back to the marketing site's floating-words background animation and word wall.
-It also hosts two Groq-backed (Cerebras fallback) AI endpoints: `/v1/suggestions` (typewriter placeholder words/books and example sentences)
-`/v1/analyze/sentences` (plain-language sentence explanation) and `/v1/analyze/book-notes`
-(the meaning behind a reader's own notes about a book).
+It also hosts four Groq-backed (Cerebras fallback) AI endpoints: `/v1/suggestions` (typewriter placeholder words/books and example sentences),
+`/v1/analyze/sentences` (plain-language sentence explanation), `/v1/analyze/book-notes`
+(the meaning behind a reader's own notes about a book) and `/v1/analyze/book-review` (how a
+reader's review compares with the book's general reception).
 
 It stores nothing but the bare word, a frequency count, and optional public dictionary
 metadata (definition, part of speech, phonetic) — no user id, no book id, no private notes.
@@ -22,11 +23,14 @@ metadata (definition, part of speech, phonetic) — no user id, no book id, no p
   v1.0.0-beta.1 Android app.
 - **AI book notes** — `POST /v1/analyze/book-notes` explains the meaning behind a reader's
   notes about a book, without spoilers.
+- **AI book reviews** — `POST /v1/analyze/book-review` compares a reader's review with how
+  others generally received the book, without spoilers. Based on what the model learned in
+  training, not on a live lookup of reviews.
 - **In-memory caching for AI features**, via [`lru-cache`](https://www.npmjs.com/package/lru-cache)
   — `/v1/suggestions` caches per language (TTL-based); `/v1/analyze/sentences` caches per
   `(language, sentence)` pair (no TTL, capped entry count instead). Both exist to reduce
   Groq's free-tier quota usage. In-memory only, resets on restart.
-- **Rate limited** — `/v1/words`, `/v1/analyze/sentences` and `/v1/analyze/book-notes` are each rate limited per IP
+- **Rate limited** — `/v1/words`, `/v1/analyze/sentences`, `/v1/analyze/book-notes` and `/v1/analyze/book-review` are each rate limited per IP
   ([`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit)), keyed off
   Cloudflare's tamper-proof `Cf-Connecting-Ip` header when present so a spoofed
   `X-Forwarded-For` can't buy a fresh budget.
@@ -62,16 +66,18 @@ or visit it for a health check.
 | `PORT` | `4000` | Port to listen on. |
 | `ALLOWED_ORIGIN` | `*` | CORS allowed origin(s) — comma-separated for multiple (e.g. site + app dev server). |
 | `DB_PATH` | `./data/words.db` | SQLite file location (parent dir auto-created). |
-| `GROQ_API_KEY` | *(unset)* | Enables `/v1/suggestions` and both `/v1/analyze/*` routes. Free at [console.groq.com](https://console.groq.com). Without it, both endpoints stay up but return empty results. |
-| `SUGGESTIONS_MODEL` | `openai/gpt-oss-120b` | Groq model used by both AI endpoints. |
+| `GROQ_API_KEY` | *(unset)* | Enables `/v1/suggestions` and all `/v1/analyze/*` routes. Free at [console.groq.com](https://console.groq.com). Without it, these endpoints stay up but return empty results. |
+| `SUGGESTIONS_MODEL` | `openai/gpt-oss-120b` | Groq model used by every AI endpoint. |
 | `CEREBRAS_API_KEY` | *(unset)* | Optional fallback: retries once via Cerebras when Groq returns a `429`. Free at [cloud.cerebras.ai](https://cloud.cerebras.ai). |
 | `CEREBRAS_MODEL` | `gpt-oss-120b` | Cerebras model used for the fallback retry. |
 | `SENTENCES_PER_MINUTE` | `10` | Per-IP `/v1/analyze/sentences` requests per minute before `429`. |
 | `BOOK_NOTES_PER_MINUTE` | `10` | Per-IP `/v1/analyze/book-notes` requests per minute before `429` (its own budget). |
+| `BOOK_REVIEW_PER_MINUTE` | `10` | Per-IP `/v1/analyze/book-review` requests per minute before `429` (its own budget). |
 | `WORDS_PER_MINUTE` | `30` | Per-IP `/v1/words` requests per minute before `429`. |
 | `SUGGESTIONS_CACHE_TTL_MS` | `900000` (15 min) | How long a `/v1/suggestions` result is cached in memory per language. |
 | `ANALYZE_CACHE_MAX_ENTRIES` | `500` | Max `(language, sentence)` pairs `/v1/analyze/sentences` keeps cached at once (no TTL — oldest evicted first). |
 | `BOOK_NOTES_CACHE_MAX_ENTRIES` | `500` | Same, for `/v1/analyze/book-notes`. |
+| `BOOK_REVIEW_CACHE_MAX_ENTRIES` | `500` | Same, for `/v1/analyze/book-review`. |
 
 `.env` is loaded automatically by `npm run dev`/`npm start`/the scripts below (via Node's
 `--env-file-if-exists` flag) — no `dotenv` dependency needed, and a missing `.env` is fine.
@@ -86,6 +92,7 @@ or visit it for a health check.
 | GET | `/v1/suggestions` | `lang` (default `en`, must match `^[a-z]{2,3}$`) | `200 { words: string[], books: { title: string, author: string, year: string }[], sentences: string[] }` (empty arrays when `GROQ_API_KEY` is unset or on any failure) |
 | POST | `/v1/analyze/sentences` (old name `/v1/analyze` also works) | `lang` query param (default `en`, same regex), body `{ text }` (`<= 300` chars) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
 | POST | `/v1/analyze/book-notes` | `lang` query param, body `{ notes, title?, author? }` (`notes` `<= 2000` chars, `title`/`author` `<= 200`) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
+| POST | `/v1/analyze/book-review` | `lang` query param, body `{ review, title?, author? }` (`review` `<= 2000` chars, `title`/`author` `<= 200`) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
 
 A submitted word is only accepted if it's a non-empty string `<= 60` characters, doesn't look
 like a URL or email, and matches `^[\p{L}\p{M}][\p{L}\p{M} '-]*$` (a Unicode letter/mark,

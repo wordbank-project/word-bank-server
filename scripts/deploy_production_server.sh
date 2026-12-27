@@ -157,7 +157,7 @@ else
 
   # An empty body is rejected with 400 before any AI call, so this proves the route
   # exists (a missing route is 404) without using quota.
-  for route in /analyze/sentences /analyze /analyze/book-notes; do
+  for route in /analyze/sentences /analyze /analyze/book-notes /analyze/book-review; do
     code="$(status_of "$route" -X POST -H 'Content-Type: application/json' -d '{}')"
     [[ "$code" == "400" ]] || PROBLEMS+=("POST /v1$route gave $code, expected 400")
   done

@@ -4,13 +4,14 @@
 
 A tiny Express + TypeScript + Node's built-in `node:sqlite` service that collects individual words added
 by users in the Word Bank app and serves an aggregated list back to the marketing site's
-floating-words background animation. It also hosts three Groq-backed endpoints:
+floating-words background animation. It also hosts four Groq-backed endpoints:
 `/v1/suggestions` (typewriter placeholder words/books, plus example sentences for the app's
-Analyze screen), `/v1/analyze/sentences` (plain-language sentence explanation) and
-`/v1/analyze/book-notes` (the meaning behind a reader's own notes about a book). It stores
+Analyze screen), `/v1/analyze/sentences` (plain-language sentence explanation),
+`/v1/analyze/book-notes` (the meaning behind a reader's own notes about a book) and
+`/v1/analyze/book-review` (how a reader's review compares with the book's general reception). It stores
 nothing but the bare word, a frequency count, and optional
 public dictionary metadata (definition, part of speech, phonetic) — no user id, no book id,
-no private notes. Book notes sent for analysis are only held in the in-memory reply cache,
+no private notes. Book notes and reviews sent for analysis are only held in the in-memory reply cache,
 never written to disk.
 
 ## Source files
@@ -19,12 +20,12 @@ never written to disk.
 |------|----------------|
 | [`src/word/words.ts`](src/word/words.ts) | SQLite schema/migration, `sanitizeWord`/`sanitizeText`/`sanitizeOptionalText` validators, `upsertWord`/`getWords`/`countWords`. `deleteWords` also lives here but is never exposed over HTTP — see "Deleting a word" below. |
 | [`src/ai/llm.ts`](src/ai/llm.ts) | The one function (`completeChat`) that calls Groq's OpenAI-compatible chat-completions endpoint, retrying once via Cerebras on a Groq `429` (if that retry fails too, Groq's `429` is rethrown so callers still see "rate limited"). `hasLlmKeyConfigured()` gates every AI code path. |
-| [`src/ai/complete-options.ts`](src/ai/complete-options.ts) | `CompleteOptions` — the `json`/`maxTokens`/`timeoutMs` overrides `completeChat` accepts. |
+| [`src/ai/model/complete-options.ts`](src/ai/model/complete-options.ts) | `CompleteOptions` — the `json`/`maxTokens`/`timeoutMs` overrides `completeChat` accepts. |
 | [`src/suggestion/suggestions.ts`](src/suggestion/suggestions.ts) | Builds the `/v1/suggestions` response: one prompt per list (`wordsPrompt`/`booksPrompt`/`sentencesPrompt`, fired together via `Promise.all` in `getSuggestionPair`), tolerant JSON-array extraction (`extractJsonArray`), `parseSuggestionList` validation for words/sentences (per `SuggestionKind`), and `parseBookList` for the structured `{ title, author, year }` book list. |
 | [`src/ai/sentence.ts`](src/ai/sentence.ts) | Builds the `/v1/analyze/sentences` response: one prompt, one live call to `completeChat`, no parsing needed since the reply is plain text. The prompt asks for a single paragraph with only inline **bold**/*italic*, since the app collapses this reply's line breaks. |
-| [`src/ai/book-notes.ts`](src/ai/book-notes.ts) | Builds the `/v1/analyze/book-notes` response: explains the themes/significance behind the notes and, when the title is given, points out mistakes or skipped events — spoiler-free, never past the latest event in the notes. The prompt allows **bold**, *italic* and `- ` bullets, since the app keeps this reply's line breaks. |
-| [`src/ai/book-info.ts`](src/ai/book-info.ts) | `BookInfo` — the optional `{ title, author }` sent with book notes. |
-| [`src/middleware/rate-limit.ts`](src/middleware/rate-limit.ts) | Builds `sentenceRateLimiter`/`wordsRateLimiter`/`bookNotesRateLimiter`, one `express-rate-limit` instance per limited route. Each keys requests off Cloudflare's tamper-proof `Cf-Connecting-Ip` header when present, falling back to `req.ip` otherwise — see "Rate limiting" below for why. In-memory only — resets on restart. |
+| [`src/ai/book.ts`](src/ai/book.ts) | Builds the `/v1/analyze/book-notes` and `/v1/analyze/book-review` responses. `notesPromptLines` explains the themes/significance and, when the title is given, points out mistakes or skipped events. `reviewPromptLines` compares the reader's opinion with the book's general reception, from the model's training only, so it forbids quotes, ratings and numbers. Caching and the other rules are shared: spoiler-free, never past the latest event in the text, and **bold**, *italic* and `- ` bullets allowed, since the app keeps this reply's line breaks. |
+| [`src/ai/model/book-info.ts`](src/ai/model/book-info.ts) | `BookInfo` — the optional `{ title, author }` sent with book notes and reviews. |
+| [`src/middleware/rate-limit.ts`](src/middleware/rate-limit.ts) | Builds `sentenceRateLimiter`/`wordsRateLimiter`/`bookNotesRateLimiter`/`bookReviewRateLimiter`, one `express-rate-limit` instance per limited route. Each keys requests off Cloudflare's tamper-proof `Cf-Connecting-Ip` header when present, falling back to `req.ip` otherwise — see "Rate limiting" below for why. In-memory only — resets on restart. |
 | [`src/middleware/cors.ts`](src/middleware/cors.ts) | `parseAllowedOrigins` — turns the `ALLOWED_ORIGIN` env var into what the `cors` middleware expects. |
 | [`src/middleware/request-logger.ts`](src/middleware/request-logger.ts) | morgan + chalk request-logging middleware, colored in the Word Bank brand blue (`#208AEF`, the site/app's `--accent` token); status codes colored by outcome. |
 | [`src/index.ts`](src/index.ts) | Express app: middleware, routes. |
@@ -44,12 +45,13 @@ never written to disk.
 | GET | `/v1/suggestions` | `lang` (default `en`, must match `^[a-z]{2,3}$`) | `200 { words: string[], books: { title: string, author: string, year: string }[], sentences: string[] }` (empty arrays when `GROQ_API_KEY` is unset or on any failure) |
 | POST | `/v1/analyze/sentences` (also `/v1/analyze`, its old name: **keep it** while the v1.0.0-beta.1 Android app is in use) | `lang` query param (default `en`, same regex), body `{ text }` (`<= 300` chars via `sanitizeText`) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
 | POST | `/v1/analyze/book-notes` | `lang` query param (default `en`, same regex), body `{ notes, title?, author? }` (`notes` `<= 2000` chars via `sanitizeText`; `title`/`author` `<= 200` chars via `sanitizeOptionalText`) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
+| POST | `/v1/analyze/book-review` | `lang` query param (default `en`, same regex), body `{ review, title?, author? }` (`review` `<= 2000` chars via `sanitizeText`; `title`/`author` `<= 200` chars via `sanitizeOptionalText`) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
 
 There is deliberately **no DELETE endpoint** — see "Deleting a word" below.
 
-`/v1/analyze/sentences`, `/v1/analyze/book-notes` and `/v1/words` are each rate limited per IP
+`/v1/analyze/sentences`, `/v1/analyze/book-notes`, `/v1/analyze/book-review` and `/v1/words` are each rate limited per IP
 via independent 60s-window limiters built on [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit)
-(`SENTENCES_PER_MINUTE`, default 10; `BOOK_NOTES_PER_MINUTE`, default 10; `WORDS_PER_MINUTE`,
+(`SENTENCES_PER_MINUTE`, default 10; `BOOK_NOTES_PER_MINUTE`, default 10; `BOOK_REVIEW_PER_MINUTE`, default 10; `WORDS_PER_MINUTE`,
 default 30; all in-memory, resets on restart) — see [`src/middleware/rate-limit.ts`](src/middleware/rate-limit.ts). Each limiter
 is applied as route middleware (`app.post("/v1/words", wordsRateLimiter, ...)`), not a manual
 in-handler check, so an over-limit request never reaches the route handler at all.
@@ -76,7 +78,8 @@ suggestions, a sentence's explanation doesn't go stale, and repeats are more lik
 `/v1/suggestions`' cached `sentences` list, so many users can pick the same sentence within
 that cache's window (see `sentence.ts`). `/v1/analyze/book-notes` caches per
 `(language, title, author, notes)`, capped at `BOOK_NOTES_CACHE_MAX_ENTRIES`, also no TTL —
-repeats are rarer (notes are personal), but it makes a retried request free. On top of the caches, 
+repeats are rarer (notes are personal), but it makes a retried request free.
+`/v1/analyze/book-review` does the same in its own cache (`BOOK_REVIEW_CACHE_MAX_ENTRIES`). On top of the caches, 
 `llm.ts`'s `completeChat` retries once via Cerebras
 (`CEREBRAS_API_KEY`) whenever Groq specifically returns a `429` — a second, independent
 free-tier quota for exactly the requests the cache didn't prevent. If the Cerebras retry fails
@@ -85,7 +88,7 @@ still get "rate limited" rather than an unrelated error. Optional: unset, the en
 exactly as if this didn't exist.
 
 All AI routes also send an `X-Cache: HIT`/`MISS` response header, via `isSuggestionPairCached`
-(`suggestions.ts`), `isAnalysisCached` (`sentence.ts`) and `isBookNotesCached` (`book-notes.ts`) — each just peeks the relevant cache
+(`suggestions.ts`), `isAnalysisCached` (`sentence.ts`) and `isBookTextCached` (`book.ts`) — each just peeks the relevant cache
 (`.has(...)`) without consuming or mutating it, so a browser can confirm cache behavior
 directly in DevTools instead of having to compare request timings by hand. Worth knowing:
 since no cache is scoped per caller, an `X-Cache: HIT` on `/v1/analyze/sentences` tells any client
@@ -151,16 +154,18 @@ something used maybe once in a while:
 | `PORT` | `4000` | Port to listen on. `wiktapi.dev` occupies `3000` when co-hosted (see `deployment.md`). |
 | `ALLOWED_ORIGIN` | `*` | CORS allowed origin(s) — comma-separated for multiple (e.g. site + app dev server). |
 | `DB_PATH` | `./data/words.db` | SQLite file location (parent dir auto-created). |
-| `GROQ_API_KEY` | *(unset)* | Enables `/v1/suggestions`, `/v1/analyze/sentences` and `/v1/analyze/book-notes`. Free at [console.groq.com](https://console.groq.com). |
+| `GROQ_API_KEY` | *(unset)* | Enables `/v1/suggestions` and all `/v1/analyze/*` routes. Free at [console.groq.com](https://console.groq.com). |
 | `SUGGESTIONS_MODEL` | `openai/gpt-oss-120b` | Groq model used by every AI endpoint. |
 | `CEREBRAS_API_KEY` | *(unset)* | Optional fallback: retries once via Cerebras when Groq returns a `429`. Free at [cloud.cerebras.ai](https://cloud.cerebras.ai). Leave unset to keep today's behavior (a Groq `429` surfaces as-is). |
 | `CEREBRAS_MODEL` | `gpt-oss-120b` | Cerebras model used for the fallback retry. Cerebras's free-tier catalog shifts over time — verify this is still available before relying on it. |
 | `SENTENCES_PER_MINUTE` | `10` | Per-IP `/v1/analyze/sentences` requests per minute before `429`. |
 | `BOOK_NOTES_PER_MINUTE` | `10` | Per-IP `/v1/analyze/book-notes` requests per minute before `429` (its own budget). |
+| `BOOK_REVIEW_PER_MINUTE` | `10` | Per-IP `/v1/analyze/book-review` requests per minute before `429` (its own budget). |
 | `WORDS_PER_MINUTE` | `30` | Per-IP `/v1/words` requests per minute before `429`. |
 | `SUGGESTIONS_CACHE_TTL_MS` | `900000` (15 min) | How long a `/v1/suggestions` result is cached in memory per language before the next request calls Groq live again. |
 | `ANALYZE_CACHE_MAX_ENTRIES` | `500` | Max `(language, sentence)` pairs `/v1/analyze/sentences` keeps cached at once — no TTL, so this entry count (oldest evicted first) is what bounds memory instead. |
 | `BOOK_NOTES_CACHE_MAX_ENTRIES` | `500` | Max `(language, title, author, notes)` combinations `/v1/analyze/book-notes` keeps cached at once — no TTL, oldest evicted first. |
+| `BOOK_REVIEW_CACHE_MAX_ENTRIES` | `500` | Max `(language, title, author, review)` combinations `/v1/analyze/book-review` keeps cached at once — no TTL, oldest evicted first. |
 
 ## Run / build
 

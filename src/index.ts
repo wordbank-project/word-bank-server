@@ -6,12 +6,14 @@ import { upsertWord, getWords, countWords, sanitizeWord, sanitizeText, sanitizeO
 import { getSuggestionPair, isSuggestionPairCached } from "./suggestion/suggestions.js";
 
 import { analyzeSentence, isAnalysisCached } from "./ai/sentence.js";
-import { analyzeBookNotes, isBookNotesCached } from "./ai/book-notes.js";
+import { analyzeBookText, isBookTextCached } from "./ai/book.js";
+
+import { BookTextKind } from "./ai/model/book-text-kind.js";
 
 import { sendErrorResponse } from "./utils/http-error.js";
 
 import { createRequestLogger, logListening } from "./middleware/request-logger.js";
-import { sentenceRateLimiter, wordsRateLimiter, bookNotesRateLimiter } from "./middleware/rate-limit.js";
+import { sentenceRateLimiter, wordsRateLimiter, bookNotesRateLimiter, bookReviewRateLimiter } from "./middleware/rate-limit.js";
 import { parseAllowedOrigins } from "./middleware/cors.js";
 
 const app = express();
@@ -21,9 +23,9 @@ const app = express();
 // trusting an unlimited chain would let a client fake its own IP.
 app.set("trust proxy", 1);
 
-// We limit it to 10kb because the POST endpoints are /v1/words, /v1/analyze/sentences, and
-// /v1/analyze/book-notes, none of which need anywhere near that much (book notes alone are
-// capped at 2000 chars). This is to prevent large body requests being sent to the server
+// We limit it to 10kb because the POST endpoints are /v1/words, /v1/analyze/sentences,
+// /v1/analyze/book-notes and /v1/analyze/book-review, none of which need anywhere near that
+// much (book notes and reviews are capped at 2000 chars). This is to prevent large body requests being sent to the server
 app.use(express.json({ limit: "10kb" }));
 app.use(cors({ origin: parseAllowedOrigins(process.env.ALLOWED_ORIGIN) }));
 
@@ -187,6 +189,48 @@ app.post(["/v1/analyze/sentences", "/v1/analyze"], sentenceRateLimiter, async (r
 });
 
 /**
+ * Builds the route handler shared by `/v1/analyze/book-notes` and `/v1/analyze/book-review`.
+ *
+ * @param kind - What the reader wrote, which is also the body field the text is read from.
+ * @returns The Express route handler.
+ */
+function createBookTextHandler(kind: BookTextKind) {
+  return async (req: Request, res: Response): Promise<void> => {
+    const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
+    if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
+      res.status(400).json({ success: false, error: "Invalid lang parameter given" });
+      return;
+    }
+
+    const enteredText = sanitizeText(req.body?.[kind], 2000);
+    if (enteredText === null) {
+      res.status(400).json({ success: false, error: `Invalid ${kind} entered` });
+      return;
+    }
+
+    const enteredTitle = sanitizeOptionalText(req.body?.title, 200);
+    if (enteredTitle === null) {
+      res.status(400).json({ success: false, error: "Invalid title entered" });
+      return;
+    }
+
+    const enteredAuthor = sanitizeOptionalText(req.body?.author, 200);
+    if (enteredAuthor === null) {
+      res.status(400).json({ success: false, error: "Invalid author entered" });
+      return;
+    }
+
+    const book = { title: enteredTitle, author: enteredAuthor };
+    try {
+      res.setHeader("X-Cache", isBookTextCached(kind, enteredText, chosenLanguage, book) ? "HIT" : "MISS");
+      res.json({ meaning: await analyzeBookText(kind, enteredText, chosenLanguage, book) });
+    } catch (err: unknown) {
+      sendErrorResponse(err, res);
+    }
+  };
+}
+
+/**
  * Explains the meaning behind a reader's notes about a book. With a `title`, it also
  * points out mistakes or skipped events, without spoilers.
  *
@@ -200,39 +244,24 @@ app.post(["/v1/analyze/sentences", "/v1/analyze"], sentenceRateLimiter, async (r
  * POST http://localhost:4000/v1/analyze/book-notes?lang=nl
  * ```
  */
-app.post("/v1/analyze/book-notes", bookNotesRateLimiter, async (req: Request, res: Response) => {
-  const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
-  if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
-    res.status(400).json({ success: false, error: "Invalid lang parameter given" });
-    return;
-  }
+app.post("/v1/analyze/book-notes", bookNotesRateLimiter, createBookTextHandler("notes"));
 
-  const enteredNotes = sanitizeText(req.body?.notes, 2000);
-  if (enteredNotes === null) {
-    res.status(400).json({ success: false, error: "Invalid notes entered" });
-    return;
-  }
-
-  const enteredTitle = sanitizeOptionalText(req.body?.title, 200);
-  if (enteredTitle === null) {
-    res.status(400).json({ success: false, error: "Invalid title entered" });
-    return;
-  }
-
-  const enteredAuthor = sanitizeOptionalText(req.body?.author, 200);
-  if (enteredAuthor === null) {
-    res.status(400).json({ success: false, error: "Invalid author entered" });
-    return;
-  }
-
-  const book = { title: enteredTitle, author: enteredAuthor };
-  try {
-    res.setHeader("X-Cache", isBookNotesCached(enteredNotes, chosenLanguage, book) ? "HIT" : "MISS");
-    res.json({ meaning: await analyzeBookNotes(enteredNotes, chosenLanguage, book) });
-  } catch (err: unknown) {
-    sendErrorResponse(err, res);
-  }
-});
+/**
+ * Compares a reader's review with how others generally received the book, without spoilers.
+ * Needs a `title` for that; without one it only explains what the review says.
+ *
+ * @remarks
+ * Rate limited. Same responses and `X-Cache` header as `/v1/analyze/sentences`. The comparison
+ * comes from the model's training, not from a live lookup of reviews.
+ *
+ * @param req - Query: `lang`. The body is `{ review, title?, author? }`.
+ *
+ * @example
+ * ```
+ * POST http://localhost:4000/v1/analyze/book-review?lang=nl
+ * ```
+ */
+app.post("/v1/analyze/book-review", bookReviewRateLimiter, createBookTextHandler("review"));
 
 app.listen(selectedPort, () => {
   logListening(apiUrl);
