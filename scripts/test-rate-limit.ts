@@ -93,11 +93,7 @@ async function checkCloudFlaringIpPreference(base: string): Promise<void> {
       "X-Forwarded-For": `9.9.9.${i}`, // different every time — should be ignored
       "Cf-Connecting-Ip": cfIp,
     });
-    assertEqual(
-      `Cf-Connecting-Ip: request ${i}/${WORDS_LIMIT} sharing one Cf-Connecting-Ip is allowed`,
-      status,
-      200,
-    );
+    assertEqual(`Cf-Connecting-Ip: request ${i}/${WORDS_LIMIT} sharing one Cf-Connecting-Ip is allowed`, status, 200);
   }
 
   const blockedStatus = await hitServerWithHeaders(base, "/words", {
@@ -115,11 +111,7 @@ async function checkCloudFlaringIpPreference(base: string): Promise<void> {
     "X-Forwarded-For": "9.9.9.1", // reuses request #1's X-Forwarded-For above
     "Cf-Connecting-Ip": otherCfIp,
   });
-  assertEqual(
-    "Cf-Connecting-Ip: a different Cf-Connecting-Ip has its own independent bucket",
-    freshStatus,
-    200,
-  );
+  assertEqual("Cf-Connecting-Ip: a different Cf-Connecting-Ip has its own independent bucket", freshStatus, 200);
 }
 
 /**

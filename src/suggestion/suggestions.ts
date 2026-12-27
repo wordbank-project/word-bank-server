@@ -190,9 +190,9 @@ const SENTENCES_MAX_TOKENS = 500;
 
 const SUGGESTIONS_CACHE_TTL_MS = Number(process.env.SUGGESTIONS_CACHE_TTL_MS) || 900_000;
 
-// In-memory only — resets on server restart. Keyed by language, 
-// never caches an empty/failed result. 
-// `max` is just extra hardening: `language` is already regex-validated (`^[a-z]{2,3}$`) 
+// In-memory only — resets on server restart. Keyed by language,
+// never caches an empty/failed result.
+// `max` is just extra hardening: `language` is already regex-validated (`^[a-z]{2,3}$`)
 // before it gets here, but this caps memory in case many different fake-but-valid codes get requested.
 const cache = new LRUCache<string, SuggestionPair>({ ttl: SUGGESTIONS_CACHE_TTL_MS, max: 100 });
 

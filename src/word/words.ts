@@ -32,7 +32,7 @@ db.exec(`
 // Migrate older DBs in place: add the metadata columns if they're missing.
 // (CREATE TABLE above only adds them for fresh databases.)
 const existingColumns = new Set(
-  (db.prepare(`PRAGMA table_info(words)`).all() as { name: string }[]).map((c) => c.name)
+  (db.prepare(`PRAGMA table_info(words)`).all() as { name: string }[]).map((c) => c.name),
 );
 for (const column of ["definition", "part_of_speech", "phonetic"]) {
   if (!existingColumns.has(column)) {
@@ -52,19 +52,19 @@ const upsertWordStatement = db.prepare(
      definition = COALESCE(excluded.definition, definition),
      part_of_speech = COALESCE(excluded.part_of_speech, part_of_speech),
      phonetic = COALESCE(excluded.phonetic, phonetic),
-     updated_at = excluded.updated_at`
+     updated_at = excluded.updated_at`,
 );
 
 // For the "recent" feed, get the most-recently-updated words first.
 const getRecentWordStatement = db.prepare(
   `SELECT word, count, definition, part_of_speech AS partOfSpeech, phonetic
-   FROM words ORDER BY updated_at DESC LIMIT ?`
+   FROM words ORDER BY updated_at DESC LIMIT ?`,
 );
 
 // For the "top" feed, get the most-saved words first (and break ties by most-recently-updated).
 const getTopWordStatement = db.prepare(
   `SELECT word, count, definition, part_of_speech AS partOfSpeech, phonetic
-   FROM words ORDER BY count DESC, updated_at DESC LIMIT ?`
+   FROM words ORDER BY count DESC, updated_at DESC LIMIT ?`,
 );
 
 // Number of all words ever saved (one row per word), for GET /v1/words?includeTotal=true.

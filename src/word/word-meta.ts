@@ -4,10 +4,10 @@
  */
 
 export type WordMeta = {
-    /** The word's public dictionary definition, if known. */
-    definition?: string | null;
-    /** The word's part of speech, if known. */
-    partOfSpeech?: string | null;
-    /** The word's IPA phonetic spelling, if known. */
-    phonetic?: string | null;
+  /** The word's public dictionary definition, if known. */
+  definition?: string | null;
+  /** The word's part of speech, if known. */
+  partOfSpeech?: string | null;
+  /** The word's IPA phonetic spelling, if known. */
+  phonetic?: string | null;
 };

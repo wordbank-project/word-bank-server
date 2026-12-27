@@ -13,7 +13,12 @@ import { BookTextKind } from "./ai/model/book-text-kind.js";
 import { sendErrorResponse } from "./utils/http-error.js";
 
 import { createRequestLogger, logListening } from "./middleware/request-logger.js";
-import { sentenceRateLimiter, wordsRateLimiter, bookNotesRateLimiter, bookReviewRateLimiter } from "./middleware/rate-limit.js";
+import {
+  sentenceRateLimiter,
+  wordsRateLimiter,
+  bookNotesRateLimiter,
+  bookReviewRateLimiter,
+} from "./middleware/rate-limit.js";
 import { parseAllowedOrigins } from "./middleware/cors.js";
 
 const app = express();
@@ -53,7 +58,7 @@ app.use(createRequestLogger(serverOrigin));
  */
 app.get("/v1", (req: Request, res: Response) => {
   const baseUrl = `${req.protocol}://${req.get("host")}/v1`;
-  res.status(200).json({ success: true, title: "Word Bank Server REST API", words: `${baseUrl}/words`, });
+  res.status(200).json({ success: true, title: "Word Bank Server REST API", words: `${baseUrl}/words` });
 });
 
 /**

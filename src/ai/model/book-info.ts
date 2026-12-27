@@ -4,8 +4,8 @@
  */
 
 export type BookInfo = {
-    /** The book's title. Without it, notes aren't checked for accuracy and a review isn't compared with others. */
-    title?: string;
-    /** The book's author, when known. Only used alongside `title`. */
-    author?: string;
+  /** The book's title. Without it, notes aren't checked for accuracy and a review isn't compared with others. */
+  title?: string;
+  /** The book's author, when known. Only used alongside `title`. */
+  author?: string;
 };
