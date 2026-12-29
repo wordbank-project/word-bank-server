@@ -6,8 +6,8 @@
  * @returns `"*"` when unset or literally `*`, otherwise an array of trimmed origins.
  */
 export function parseAllowedOrigins(raw: string | undefined): string | string[] {
-  if (!raw || raw.trim() === "*") {
-    return "*";
-  }
-  return raw.split(",").map((origin: string) => origin.trim());
+    if (!raw || raw.trim() === "*") {
+        return "*";
+    }
+    return raw.split(",").map((origin: string) => origin.trim());
 }

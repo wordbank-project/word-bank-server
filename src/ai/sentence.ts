@@ -20,7 +20,7 @@ const cache = new LRUCache<string, string>({ max: MAX_CACHE_ENTRIES });
  * is already regex-validated to `^[a-z]{2,3}$` before reaching this function, so it can never contain one.
  */
 function createLanguageSentenceCacheKey(language: string, sentence: string): string {
-  return `${language}:${sentence}`;
+    return `${language}:${sentence}`;
 }
 
 /**
@@ -33,7 +33,7 @@ function createLanguageSentenceCacheKey(language: string, sentence: string): str
  * @returns `true` if a cached explanation exists for this exact pair.
  */
 export function isAnalysisCached(sentence: string, language: string): boolean {
-  return cache.has(createLanguageSentenceCacheKey(language, sentence));
+    return cache.has(createLanguageSentenceCacheKey(language, sentence));
 }
 
 /**
@@ -44,16 +44,16 @@ export function isAnalysisCached(sentence: string, language: string): boolean {
  * @returns The full prompt text.
  */
 function analysisPrompt(sentence: string, language: string): string {
-  return [
-    "Explain, in plain language, what the following sentence means.",
-    `Respond in the language with ISO 639 code "${language}".`,
-    "Respond with ONLY the explanation — no preamble, no quotes.",
-    // The app shows this as one paragraph and renders only **bold**/*italic* (see
-    // FormattedText.tsx in word-bank-app), so no line-based formatting.
-    "Use plain text in a single paragraph; *italic* or **bold** is fine, but no lists,",
-    "headings, tables, links, or code.",
-    `Sentence: "${sentence}"`,
-  ].join(" ");
+    return [
+        "Explain, in plain language, what the following sentence means.",
+        `Respond in the language with ISO 639 code "${language}".`,
+        "Respond with ONLY the explanation — no preamble, no quotes.",
+        // The app shows this as one paragraph and renders only **bold**/*italic* (see
+        // FormattedText.tsx in word-bank-app), so no line-based formatting.
+        "Use plain text in a single paragraph; *italic* or **bold** is fine, but no lists,",
+        "headings, tables, links, or code.",
+        `Sentence: "${sentence}"`,
+    ].join(" ");
 }
 
 /**
@@ -65,28 +65,28 @@ function analysisPrompt(sentence: string, language: string): string {
  * @returns The explanation, or `null` if the LLM is disabled or the reply was empty.
  */
 export async function analyzeSentence(sentence: string, language: string): Promise<string | null> {
-  const key: string = createLanguageSentenceCacheKey(language, sentence);
+    const key: string = createLanguageSentenceCacheKey(language, sentence);
 
-  // Check if there is a saved sentence already with the language key.
-  // If we there is, return it.
-  const cachedSentenceWithLanguage: string | undefined = cache.get(key);
-  if (cachedSentenceWithLanguage !== undefined) {
-    return cachedSentenceWithLanguage;
-  }
+    // Check if there is a saved sentence already with the language key.
+    // If we there is, return it.
+    const cachedSentenceWithLanguage: string | undefined = cache.get(key);
+    if (cachedSentenceWithLanguage !== undefined) {
+        return cachedSentenceWithLanguage;
+    }
 
-  if (!hasLlmKeyConfigured()) {
-    return null;
-  }
+    if (!hasLlmKeyConfigured()) {
+        return null;
+    }
 
-  const reply: string = await completeChat(analysisPrompt(sentence, language));
-  const sentenceMeaning: string = reply.trim();
+    const reply: string = await completeChat(analysisPrompt(sentence, language));
+    const sentenceMeaning: string = reply.trim();
 
-  // Never cache a failed/empty generation.
-  if (sentenceMeaning.length === 0) {
-    return null;
-  }
+    // Never cache a failed/empty generation.
+    if (sentenceMeaning.length === 0) {
+        return null;
+    }
 
-  cache.set(key, sentenceMeaning);
+    cache.set(key, sentenceMeaning);
 
-  return sentenceMeaning;
+    return sentenceMeaning;
 }

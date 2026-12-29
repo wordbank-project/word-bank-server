@@ -18,31 +18,31 @@ const BASE_API_URL = process.env.API_URL ?? "http://localhost:4000/v1";
  * @returns Resolves when all requests have completed.
  */
 async function seedWords(count: number): Promise<void> {
-  const amountOfWords = SEED_WORDS.slice(0, count);
-  console.log(`Seeding ${amountOfWords.length} word(s) into ${BASE_API_URL} ...`);
+    const amountOfWords = SEED_WORDS.slice(0, count);
+    console.log(`Seeding ${amountOfWords.length} word(s) into ${BASE_API_URL} ...`);
 
-  for (const entry of amountOfWords) {
-    try {
-      const res = await fetch(`${BASE_API_URL}/words`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(entry),
-      });
-      const body = await res.json();
-      console.log(`${res.status} ${entry.word}`, body);
-    } catch (err: string | Error | unknown) {
-      console.error(`Failed to save "${entry.word}": is the server running at ${BASE_API_URL}?`, err);
-      return;
+    for (const entry of amountOfWords) {
+        try {
+            const res = await fetch(`${BASE_API_URL}/words`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(entry),
+            });
+            const body = await res.json();
+            console.log(`${res.status} ${entry.word}`, body);
+        } catch (err: string | Error | unknown) {
+            console.error(`Failed to save "${entry.word}": is the server running at ${BASE_API_URL}?`, err);
+            return;
+        }
     }
-  }
 }
 
 const requestedCount: number = Number(process.argv[2]);
 const actualSeedCount: number =
-  Number.isFinite(requestedCount) && requestedCount > 0 ? Math.floor(requestedCount) : SEED_WORDS.length;
+    Number.isFinite(requestedCount) && requestedCount > 0 ? Math.floor(requestedCount) : SEED_WORDS.length;
 
 if (Number.isFinite(requestedCount) && requestedCount > SEED_WORDS.length) {
-  console.warn(`Only ${SEED_WORDS.length} seed words available; sending all of them.`);
+    console.warn(`Only ${SEED_WORDS.length} seed words available; sending all of them.`);
 }
 
 seedWords(actualSeedCount);

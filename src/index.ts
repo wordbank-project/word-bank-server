@@ -14,10 +14,10 @@ import { sendErrorResponse } from "./utils/http-error.js";
 
 import { createRequestLogger, logListening } from "./middleware/request-logger.js";
 import {
-  sentenceRateLimiter,
-  wordsRateLimiter,
-  bookNotesRateLimiter,
-  bookReviewRateLimiter,
+    sentenceRateLimiter,
+    wordsRateLimiter,
+    bookNotesRateLimiter,
+    bookReviewRateLimiter,
 } from "./middleware/rate-limit.js";
 import { parseAllowedOrigins } from "./middleware/cors.js";
 
@@ -57,8 +57,8 @@ app.use(createRequestLogger(serverOrigin));
  * ```
  */
 app.get("/v1", (req: Request, res: Response) => {
-  const baseUrl = `${req.protocol}://${req.get("host")}/v1`;
-  res.status(200).json({ success: true, title: "Word Bank Server REST API", words: `${baseUrl}/words` });
+    const baseUrl = `${req.protocol}://${req.get("host")}/v1`;
+    res.status(200).json({ success: true, title: "Word Bank Server REST API", words: `${baseUrl}/words` });
 });
 
 /**
@@ -76,24 +76,24 @@ app.get("/v1", (req: Request, res: Response) => {
  * ```
  */
 app.post("/v1/words", wordsRateLimiter, (req: Request, res: Response) => {
-  try {
-    const enteredWord = sanitizeWord(req.body?.word);
-    if (enteredWord === null) {
-      res.status(400).json({ success: false, error: "Invalid word added" });
-      return;
-    }
+    try {
+        const enteredWord = sanitizeWord(req.body?.word);
+        if (enteredWord === null) {
+            res.status(400).json({ success: false, error: "Invalid word added" });
+            return;
+        }
 
-    // Optional public dictionary metadata — stored so the marketing site's
-    // WordWall glossary can show each saved word with its definition.
-    upsertWord(enteredWord, {
-      definition: sanitizeText(req.body?.definition, 600),
-      partOfSpeech: sanitizeText(req.body?.partOfSpeech, 40),
-      phonetic: sanitizeText(req.body?.phonetic, 120),
-    });
-    res.status(200).json({ success: true });
-  } catch (err: unknown) {
-    sendErrorResponse(err, res);
-  }
+        // Optional public dictionary metadata — stored so the marketing site's
+        // WordWall glossary can show each saved word with its definition.
+        upsertWord(enteredWord, {
+            definition: sanitizeText(req.body?.definition, 600),
+            partOfSpeech: sanitizeText(req.body?.partOfSpeech, 40),
+            phonetic: sanitizeText(req.body?.phonetic, 120),
+        });
+        res.status(200).json({ success: true });
+    } catch (err: unknown) {
+        sendErrorResponse(err, res);
+    }
 });
 
 /**
@@ -111,20 +111,20 @@ app.post("/v1/words", wordsRateLimiter, (req: Request, res: Response) => {
  * ```
  */
 app.get("/v1/words", (req: Request, res: Response) => {
-  let amountOfWords = Number(req.query.limit ?? 100);
-  if (!Number.isFinite(amountOfWords)) {
-    amountOfWords = 100;
-  }
+    let amountOfWords = Number(req.query.limit ?? 100);
+    if (!Number.isFinite(amountOfWords)) {
+        amountOfWords = 100;
+    }
 
-  amountOfWords = Math.max(1, Math.min(500, Math.floor(amountOfWords)));
-  const sortOrder = req.query.order === "top" ? "top" : "recent";
-  const words = getWords(amountOfWords, sortOrder);
-  if (req.query.includeTotal !== "true") {
-    res.status(200).json(words);
-    return;
-  }
+    amountOfWords = Math.max(1, Math.min(500, Math.floor(amountOfWords)));
+    const sortOrder = req.query.order === "top" ? "top" : "recent";
+    const words = getWords(amountOfWords, sortOrder);
+    if (req.query.includeTotal !== "true") {
+        res.status(200).json(words);
+        return;
+    }
 
-  res.status(200).json({ totalCount: countWords(), words });
+    res.status(200).json({ totalCount: countWords(), words });
 });
 
 /**
@@ -142,18 +142,18 @@ app.get("/v1/words", (req: Request, res: Response) => {
  * ```
  */
 app.get("/v1/suggestions", async (req: Request, res: Response) => {
-  const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
-  if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
-    res.status(400).json({ success: false, error: "Invalid language" });
-    return;
-  }
+    const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
+    if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
+        res.status(400).json({ success: false, error: "Invalid language" });
+        return;
+    }
 
-  try {
-    res.setHeader("X-Cache", isSuggestionPairCached(chosenLanguage) ? "HIT" : "MISS");
-    res.status(200).json(await getSuggestionPair(chosenLanguage));
-  } catch (err: unknown) {
-    sendErrorResponse(err, res);
-  }
+    try {
+        res.setHeader("X-Cache", isSuggestionPairCached(chosenLanguage) ? "HIT" : "MISS");
+        res.status(200).json(await getSuggestionPair(chosenLanguage));
+    } catch (err: unknown) {
+        sendErrorResponse(err, res);
+    }
 });
 
 /**
@@ -173,24 +173,24 @@ app.get("/v1/suggestions", async (req: Request, res: Response) => {
 // "/v1/analyze" is the old name of this route. Keep it: the v1.0.0-beta.1 Android app still
 // calls it, and installed apps can't be updated from here.
 app.post(["/v1/analyze/sentences", "/v1/analyze"], sentenceRateLimiter, async (req: Request, res: Response) => {
-  const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
-  if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
-    res.status(400).json({ success: false, error: "Invalid lang parameter given" });
-    return;
-  }
+    const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
+    if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
+        res.status(400).json({ success: false, error: "Invalid lang parameter given" });
+        return;
+    }
 
-  const enteredSentence = sanitizeText(req.body?.text, 300);
-  if (enteredSentence === null) {
-    res.status(400).json({ success: false, error: "Invalid text entered" });
-    return;
-  }
+    const enteredSentence = sanitizeText(req.body?.text, 300);
+    if (enteredSentence === null) {
+        res.status(400).json({ success: false, error: "Invalid text entered" });
+        return;
+    }
 
-  try {
-    res.setHeader("X-Cache", isAnalysisCached(enteredSentence, chosenLanguage) ? "HIT" : "MISS");
-    res.json({ meaning: await analyzeSentence(enteredSentence, chosenLanguage) });
-  } catch (err: unknown) {
-    sendErrorResponse(err, res);
-  }
+    try {
+        res.setHeader("X-Cache", isAnalysisCached(enteredSentence, chosenLanguage) ? "HIT" : "MISS");
+        res.json({ meaning: await analyzeSentence(enteredSentence, chosenLanguage) });
+    } catch (err: unknown) {
+        sendErrorResponse(err, res);
+    }
 });
 
 /**
@@ -200,39 +200,39 @@ app.post(["/v1/analyze/sentences", "/v1/analyze"], sentenceRateLimiter, async (r
  * @returns The Express route handler.
  */
 function createBookTextHandler(kind: BookTextKind) {
-  return async (req: Request, res: Response): Promise<void> => {
-    const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
-    if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
-      res.status(400).json({ success: false, error: "Invalid lang parameter given" });
-      return;
-    }
+    return async (req: Request, res: Response): Promise<void> => {
+        const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
+        if (!/^[a-z]{2,3}$/.test(chosenLanguage)) {
+            res.status(400).json({ success: false, error: "Invalid lang parameter given" });
+            return;
+        }
 
-    const enteredText = sanitizeText(req.body?.[kind], 2000);
-    if (enteredText === null) {
-      res.status(400).json({ success: false, error: `Invalid ${kind} entered` });
-      return;
-    }
+        const enteredText = sanitizeText(req.body?.[kind], 2000);
+        if (enteredText === null) {
+            res.status(400).json({ success: false, error: `Invalid ${kind} entered` });
+            return;
+        }
 
-    const enteredTitle = sanitizeOptionalText(req.body?.title, 200);
-    if (enteredTitle === null) {
-      res.status(400).json({ success: false, error: "Invalid title entered" });
-      return;
-    }
+        const enteredTitle = sanitizeOptionalText(req.body?.title, 200);
+        if (enteredTitle === null) {
+            res.status(400).json({ success: false, error: "Invalid title entered" });
+            return;
+        }
 
-    const enteredAuthor = sanitizeOptionalText(req.body?.author, 200);
-    if (enteredAuthor === null) {
-      res.status(400).json({ success: false, error: "Invalid author entered" });
-      return;
-    }
+        const enteredAuthor = sanitizeOptionalText(req.body?.author, 200);
+        if (enteredAuthor === null) {
+            res.status(400).json({ success: false, error: "Invalid author entered" });
+            return;
+        }
 
-    const book = { title: enteredTitle, author: enteredAuthor };
-    try {
-      res.setHeader("X-Cache", isBookTextCached(kind, enteredText, chosenLanguage, book) ? "HIT" : "MISS");
-      res.json({ meaning: await analyzeBookText(kind, enteredText, chosenLanguage, book) });
-    } catch (err: unknown) {
-      sendErrorResponse(err, res);
-    }
-  };
+        const book = { title: enteredTitle, author: enteredAuthor };
+        try {
+            res.setHeader("X-Cache", isBookTextCached(kind, enteredText, chosenLanguage, book) ? "HIT" : "MISS");
+            res.json({ meaning: await analyzeBookText(kind, enteredText, chosenLanguage, book) });
+        } catch (err: unknown) {
+            sendErrorResponse(err, res);
+        }
+    };
 }
 
 /**
@@ -269,5 +269,5 @@ app.post("/v1/analyze/book-notes", bookNotesRateLimiter, createBookTextHandler("
 app.post("/v1/analyze/book-review", bookReviewRateLimiter, createBookTextHandler("review"));
 
 app.listen(selectedPort, () => {
-  logListening(apiUrl);
+    logListening(apiUrl);
 });

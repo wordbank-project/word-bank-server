@@ -17,8 +17,8 @@ import { BookTextKind } from "./model/book-text-kind.js";
 // Cached in memory per (language, title, author, text), without a TTL, as in sentence.ts.
 // One cache per kind, since the same text gets a different prompt as notes than as a review.
 const caches: Record<BookTextKind, LRUCache<string, string>> = {
-  notes: new LRUCache({ max: Number(process.env.BOOK_NOTES_CACHE_MAX_ENTRIES) || 500 }),
-  review: new LRUCache({ max: Number(process.env.BOOK_REVIEW_CACHE_MAX_ENTRIES) || 500 }),
+    notes: new LRUCache({ max: Number(process.env.BOOK_NOTES_CACHE_MAX_ENTRIES) || 500 }),
+    review: new LRUCache({ max: Number(process.env.BOOK_REVIEW_CACHE_MAX_ENTRIES) || 500 }),
 };
 
 /**
@@ -31,7 +31,7 @@ const caches: Record<BookTextKind, LRUCache<string, string>> = {
  * author and text are free text and could contain colons themselves.
  */
 function createCacheKey(language: string, text: string, book: BookInfo): string {
-  return JSON.stringify([language, book.title ?? "", book.author ?? "", text]);
+    return JSON.stringify([language, book.title ?? "", book.author ?? "", text]);
 }
 
 /**
@@ -45,7 +45,7 @@ function createCacheKey(language: string, text: string, book: BookInfo): string 
  * @returns `true` if a cached explanation exists for this exact combination.
  */
 export function isBookTextCached(kind: BookTextKind, text: string, language: string, book: BookInfo = {}): boolean {
-  return caches[kind].has(createCacheKey(language, text, book));
+    return caches[kind].has(createCacheKey(language, text, book));
 }
 
 /**
@@ -57,27 +57,27 @@ export function isBookTextCached(kind: BookTextKind, text: string, language: str
  * @returns The prompt lines.
  */
 function notesPromptLines(notes: string, book: BookInfo): string[] {
-  const explainMeaning =
-    "Explain the meaning behind my notes: the themes, the significance, or how the events can be interpreted.";
+    const explainMeaning =
+        "Explain the meaning behind my notes: the themes, the significance, or how the events can be interpreted.";
 
-  if (!book.title) {
+    if (!book.title) {
+        return [
+            "These are my own notes on a book I am reading, about what I have read so far:",
+            `"""${notes}"""`,
+            explainMeaning,
+        ];
+    }
+
     return [
-      "These are my own notes on a book I am reading, about what I have read so far:",
-      `"""${notes}"""`,
-      explainMeaning,
+        `I am reading the book ${describeBook(book.title, book.author)}. These are my own notes on what I have read so far:`,
+        `"""${notes}"""`,
+        explainMeaning,
+        // Only correct the reader when the model really knows the book; a confident but wrong
+        // "correction" is worse than none.
+        "Only if you clearly know this book: point out anything in my notes that gets the story wrong, " +
+            "or an important step I skipped between events my notes already mention. If you are not sure you know it, " +
+            "do not comment on accuracy at all.",
     ];
-  }
-
-  return [
-    `I am reading the book ${describeBook(book.title, book.author)}. These are my own notes on what I have read so far:`,
-    `"""${notes}"""`,
-    explainMeaning,
-    // Only correct the reader when the model really knows the book; a confident but wrong
-    // "correction" is worse than none.
-    "Only if you clearly know this book: point out anything in my notes that gets the story wrong, " +
-      "or an important step I skipped between events my notes already mention. If you are not sure you know it, " +
-      "do not comment on accuracy at all.",
-  ];
 }
 
 /**
@@ -90,31 +90,31 @@ function notesPromptLines(notes: string, book: BookInfo): string[] {
  * @returns The prompt lines.
  */
 function reviewPromptLines(review: string, book: BookInfo): string[] {
-  if (!book.title) {
-    return [
-      "This is my own review of a book:",
-      `"""${review}"""`,
-      "Explain what my review says about how I experienced the book: what I valued, what bothered me, and why that may be.",
-    ];
-  }
+    if (!book.title) {
+        return [
+            "This is my own review of a book:",
+            `"""${review}"""`,
+            "Explain what my review says about how I experienced the book: what I valued, what bothered me, and why that may be.",
+        ];
+    }
 
-  return [
-    `This is my own review of the book ${describeBook(book.title, book.author)}:`,
-    `"""${review}"""`,
-    // Comes first and asks for facts from outside the review: otherwise the model invents a
-    // reception for books it has never heard of, by echoing the review back.
-    "First check silently whether you really know this book: can you recall its plot, characters, and reputation from " +
-      "your own knowledge, without using the title or my review as a hint? The book may be obscure, new, or not exist at all.",
-    "If you cannot, or if you doubt it: begin by saying that you do not know how others received this book. Then only explain " +
-      "in two or three sentences what my review says about how I experienced it, and never mention what other readers or critics think.",
-    "If you do know it: do not mention that you know it, but start directly with the comparison. Compare my opinion with how other readers and critics generally received this book, based on what you know " +
-      "of its reviews on sites like Goodreads and in the press. Go through the main points I make: say which ones many " +
-      "others share, which ones are less common or go against the general opinion, and why others may see it differently. " +
-      "Only discuss points I actually make, and treat my opinion as valid even when few people share it.",
-    // The model has no access to real reviews, so anything this precise would be made up.
-    "Describe the general impression only: never quote or name a reviewer, and never give ratings, percentages, or numbers of reviews.",
-    "Keep it under 200 words.",
-  ];
+    return [
+        `This is my own review of the book ${describeBook(book.title, book.author)}:`,
+        `"""${review}"""`,
+        // Comes first and asks for facts from outside the review: otherwise the model invents a
+        // reception for books it has never heard of, by echoing the review back.
+        "First check silently whether you really know this book: can you recall its plot, characters, and reputation from " +
+            "your own knowledge, without using the title or my review as a hint? The book may be obscure, new, or not exist at all.",
+        "If you cannot, or if you doubt it: begin by saying that you do not know how others received this book. Then only explain " +
+            "in two or three sentences what my review says about how I experienced it, and never mention what other readers or critics think.",
+        "If you do know it: do not mention that you know it, but start directly with the comparison. Compare my opinion with how other readers and critics generally received this book, based on what you know " +
+            "of its reviews on sites like Goodreads and in the press. Go through the main points I make: say which ones many " +
+            "others share, which ones are less common or go against the general opinion, and why others may see it differently. " +
+            "Only discuss points I actually make, and treat my opinion as valid even when few people share it.",
+        // The model has no access to real reviews, so anything this precise would be made up.
+        "Describe the general impression only: never quote or name a reviewer, and never give ratings, percentages, or numbers of reviews.",
+        "Keep it under 200 words.",
+    ];
 }
 
 /**
@@ -125,7 +125,7 @@ function reviewPromptLines(review: string, book: BookInfo): string[] {
  * @returns The quoted title, followed by the author if there is one.
  */
 function describeBook(title: string, author: string | undefined): string {
-  return author ? `"${title}" by ${author}` : `"${title}"`;
+    return author ? `"${title}" by ${author}` : `"${title}"`;
 }
 
 /**
@@ -139,18 +139,18 @@ function describeBook(title: string, author: string | undefined): string {
  * @returns The full prompt text.
  */
 function bookTextPrompt(kind: BookTextKind, text: string, language: string, book: BookInfo): string {
-  return [
-    ...(kind === "notes" ? notesPromptLines(text, book) : reviewPromptLines(text, book)),
-    // The reader may still be mid-book, so nothing past the latest event in the text.
-    `No spoilers: never mention or hint at anything that happens after the latest event in my ${kind}. ` +
-      "That includes names, identities, or secrets of characters that I would not know yet at that point.",
-    `Respond in the language with ISO 639 code "${language}".`,
-    // The app keeps this reply's line breaks and renders **bold**/*italic* and "- " bullets
-    // (see FormattedText.tsx in word-bank-app), so lists are fine here — unlike the
-    // single-paragraph sentence analysis in sentence.ts.
-    'Use only plain text with **bold**, *italic*, and "- " bullet lists for formatting. ' +
-      "Do not include any preamble, headings, tables, links, code, or horizontal rules.",
-  ].join("\n");
+    return [
+        ...(kind === "notes" ? notesPromptLines(text, book) : reviewPromptLines(text, book)),
+        // The reader may still be mid-book, so nothing past the latest event in the text.
+        `No spoilers: never mention or hint at anything that happens after the latest event in my ${kind}. ` +
+            "That includes names, identities, or secrets of characters that I would not know yet at that point.",
+        `Respond in the language with ISO 639 code "${language}".`,
+        // The app keeps this reply's line breaks and renders **bold**/*italic* and "- " bullets
+        // (see FormattedText.tsx in word-bank-app), so lists are fine here — unlike the
+        // single-paragraph sentence analysis in sentence.ts.
+        'Use only plain text with **bold**, *italic*, and "- " bullet lists for formatting. ' +
+            "Do not include any preamble, headings, tables, links, code, or horizontal rules.",
+    ].join("\n");
 }
 
 /**
@@ -165,32 +165,32 @@ function bookTextPrompt(kind: BookTextKind, text: string, language: string, book
  * @returns The explanation, or `null` if the LLM is disabled or the reply was empty.
  */
 export async function analyzeBookText(
-  kind: BookTextKind,
-  text: string,
-  language: string,
-  book: BookInfo = {},
+    kind: BookTextKind,
+    text: string,
+    language: string,
+    book: BookInfo = {},
 ): Promise<string | null> {
-  const cache: LRUCache<string, string> = caches[kind];
-  const key: string = createCacheKey(language, text, book);
+    const cache: LRUCache<string, string> = caches[kind];
+    const key: string = createCacheKey(language, text, book);
 
-  const cachedData: string | undefined = cache.get(key);
-  if (cachedData !== undefined) {
-    return cachedData;
-  }
+    const cachedData: string | undefined = cache.get(key);
+    if (cachedData !== undefined) {
+        return cachedData;
+    }
 
-  if (!hasLlmKeyConfigured()) {
-    return null;
-  }
+    if (!hasLlmKeyConfigured()) {
+        return null;
+    }
 
-  const reply: string = await completeChat(bookTextPrompt(kind, text, language, book));
-  const meaning: string = reply.trim();
+    const reply: string = await completeChat(bookTextPrompt(kind, text, language, book));
+    const meaning: string = reply.trim();
 
-  // Never cache a failed/empty generation.
-  if (meaning.length === 0) {
-    return null;
-  }
+    // Never cache a failed/empty generation.
+    if (meaning.length === 0) {
+        return null;
+    }
 
-  cache.set(key, meaning);
+    cache.set(key, meaning);
 
-  return meaning;
+    return meaning;
 }

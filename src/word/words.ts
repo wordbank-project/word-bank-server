@@ -32,12 +32,12 @@ db.exec(`
 // Migrate older DBs in place: add the metadata columns if they're missing.
 // (CREATE TABLE above only adds them for fresh databases.)
 const existingColumns = new Set(
-  (db.prepare(`PRAGMA table_info(words)`).all() as { name: string }[]).map((c) => c.name),
+    (db.prepare(`PRAGMA table_info(words)`).all() as { name: string }[]).map((c) => c.name),
 );
 for (const column of ["definition", "part_of_speech", "phonetic"]) {
-  if (!existingColumns.has(column)) {
-    db.exec(`ALTER TABLE words ADD COLUMN ${column} TEXT`);
-  }
+    if (!existingColumns.has(column)) {
+        db.exec(`ALTER TABLE words ADD COLUMN ${column} TEXT`);
+    }
 }
 
 // On a brand new word, insert it with count = 1. On a repeat, increment count
@@ -45,7 +45,7 @@ for (const column of ["definition", "part_of_speech", "phonetic"]) {
 // COALESCE means a new non-null metadata value overwrites, but a new null never
 // erases a previously-stored one.
 const upsertWordStatement = db.prepare(
-  `INSERT INTO words (word, count, definition, part_of_speech, phonetic, created_at, updated_at)
+    `INSERT INTO words (word, count, definition, part_of_speech, phonetic, created_at, updated_at)
    VALUES (@word, 1, @definition, @partOfSpeech, @phonetic, @now, @now)
    ON CONFLICT(word) DO UPDATE SET
      count = count + 1,
@@ -57,13 +57,13 @@ const upsertWordStatement = db.prepare(
 
 // For the "recent" feed, get the most-recently-updated words first.
 const getRecentWordStatement = db.prepare(
-  `SELECT word, count, definition, part_of_speech AS partOfSpeech, phonetic
+    `SELECT word, count, definition, part_of_speech AS partOfSpeech, phonetic
    FROM words ORDER BY updated_at DESC LIMIT ?`,
 );
 
 // For the "top" feed, get the most-saved words first (and break ties by most-recently-updated).
 const getTopWordStatement = db.prepare(
-  `SELECT word, count, definition, part_of_speech AS partOfSpeech, phonetic
+    `SELECT word, count, definition, part_of_speech AS partOfSpeech, phonetic
    FROM words ORDER BY count DESC, updated_at DESC LIMIT ?`,
 );
 
@@ -78,24 +78,24 @@ const countWordsStatement = db.prepare(`SELECT COUNT(*) AS totalCount FROM words
  * @returns The normalized word, or `null` if it fails validation.
  */
 export function sanitizeWord(raw: unknown): string | null {
-  if (typeof raw !== "string") {
-    return null;
-  }
+    if (typeof raw !== "string") {
+        return null;
+    }
 
-  const word = raw.trim().toLowerCase();
-  if (word.length === 0) {
-    return null;
-  }
-  if (word.length > 60) {
-    return null;
-  }
-  if (word.includes("://") || word.includes("http") || word.includes("@")) {
-    return null;
-  }
-  if (!/^[\p{L}\p{M}][\p{L}\p{M} '-]*$/u.test(word)) {
-    return null;
-  }
-  return word;
+    const word = raw.trim().toLowerCase();
+    if (word.length === 0) {
+        return null;
+    }
+    if (word.length > 60) {
+        return null;
+    }
+    if (word.includes("://") || word.includes("http") || word.includes("@")) {
+        return null;
+    }
+    if (!/^[\p{L}\p{M}][\p{L}\p{M} '-]*$/u.test(word)) {
+        return null;
+    }
+    return word;
 }
 
 /**
@@ -107,18 +107,18 @@ export function sanitizeWord(raw: unknown): string | null {
  * @returns The cleaned text, or `null` if it fails validation.
  */
 export function sanitizeText(raw: unknown, max: number): string | null {
-  if (typeof raw !== "string") {
-    return null;
-  }
+    if (typeof raw !== "string") {
+        return null;
+    }
 
-  const text = raw.replace(/\s+/g, " ").trim().slice(0, max);
-  if (text.length === 0) {
-    return null;
-  }
-  if (text.includes("://") || text.includes("http")) {
-    return null;
-  }
-  return text;
+    const text = raw.replace(/\s+/g, " ").trim().slice(0, max);
+    if (text.length === 0) {
+        return null;
+    }
+    if (text.includes("://") || text.includes("http")) {
+        return null;
+    }
+    return text;
 }
 
 /**
@@ -130,13 +130,13 @@ export function sanitizeText(raw: unknown, max: number): string | null {
  * @returns The cleaned text, `undefined` if not given, or `null` if given but invalid.
  */
 export function sanitizeOptionalText(raw: unknown, max: number): string | undefined | null {
-  if (raw === undefined || raw === null) {
-    return undefined;
-  }
-  if (typeof raw === "string" && raw.trim().length === 0) {
-    return undefined;
-  }
-  return sanitizeText(raw, max);
+    if (raw === undefined || raw === null) {
+        return undefined;
+    }
+    if (typeof raw === "string" && raw.trim().length === 0) {
+        return undefined;
+    }
+    return sanitizeText(raw, max);
 }
 
 /**
@@ -147,14 +147,14 @@ export function sanitizeOptionalText(raw: unknown, max: number): string | undefi
  * @param meta - Optional dictionary metadata.
  */
 export function upsertWord(word: string, meta: WordMeta = {}): void {
-  const now = Date.now();
-  upsertWordStatement.run({
-    word,
-    definition: meta.definition ?? null,
-    partOfSpeech: meta.partOfSpeech ?? null,
-    phonetic: meta.phonetic ?? null,
-    now,
-  });
+    const now = Date.now();
+    upsertWordStatement.run({
+        word,
+        definition: meta.definition ?? null,
+        partOfSpeech: meta.partOfSpeech ?? null,
+        phonetic: meta.phonetic ?? null,
+        now,
+    });
 }
 
 /**
@@ -165,8 +165,8 @@ export function upsertWord(word: string, meta: WordMeta = {}): void {
  * @returns The matching words, in the requested order.
  */
 export function getWords(limit: number, order: "recent" | "top"): FeedWord[] {
-  const wordsStatement = order === "top" ? getTopWordStatement : getRecentWordStatement;
-  return wordsStatement.all(limit) as FeedWord[];
+    const wordsStatement = order === "top" ? getTopWordStatement : getRecentWordStatement;
+    return wordsStatement.all(limit) as FeedWord[];
 }
 
 /**
@@ -175,8 +175,8 @@ export function getWords(limit: number, order: "recent" | "top"): FeedWord[] {
  * @returns The total number of words in the `words` table.
  */
 export function countWords(): number {
-  const row = countWordsStatement.get() as { totalCount: number };
-  return Number(row.totalCount);
+    const row = countWordsStatement.get() as { totalCount: number };
+    return Number(row.totalCount);
 }
 
 /**
@@ -187,13 +187,13 @@ export function countWords(): number {
  * @returns The number of rows deleted.
  */
 export function deleteWords(words: string[]): number {
-  if (words.length === 0) {
-    return 0;
-  }
+    if (words.length === 0) {
+        return 0;
+    }
 
-  const placeholders = words.map(() => "?").join(", ");
-  const result = db.prepare(`DELETE FROM words WHERE word IN (${placeholders})`).run(...words);
-  // node:sqlite types `changes` as `number | bigint` (better-sqlite3 was always `number`) —
-  // a word-deletion count will never be remotely large enough to need bigint precision.
-  return Number(result.changes);
+    const placeholders = words.map(() => "?").join(", ");
+    const result = db.prepare(`DELETE FROM words WHERE word IN (${placeholders})`).run(...words);
+    // node:sqlite types `changes` as `number | bigint` (better-sqlite3 was always `number`) —
+    // a word-deletion count will never be remotely large enough to need bigint precision.
+    return Number(result.changes);
 }

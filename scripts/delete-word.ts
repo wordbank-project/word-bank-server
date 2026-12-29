@@ -8,8 +8,8 @@ import { deleteWords } from "../src/word/words.js";
 
 const words = process.argv.slice(2);
 if (words.length === 0) {
-  console.error("Usage: npm run delete-word -- <word> [word2] [word3] ...");
-  process.exit(1);
+    console.error("Usage: npm run delete-word -- <word> [word2] [word3] ...");
+    process.exit(1);
 }
 
 const deleted = deleteWords(words);

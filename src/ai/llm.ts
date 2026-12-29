@@ -23,15 +23,15 @@ const QROQ_BRAND_RED = "#F55036";
 const CEREBRAS_BRAND_ORANGE = "#FF6B00";
 
 if (GROQ_API_KEY) {
-  console.log(chalk.hex(QROQ_BRAND_RED)(`API key is configured for LLM: groq (${MODEL})`));
+    console.log(chalk.hex(QROQ_BRAND_RED)(`API key is configured for LLM: groq (${MODEL})`));
 }
 // Fallback Cerebras API key is also configured
 if (GROQ_API_KEY && CEREBRAS_API_KEY) {
-  console.log(
-    chalk.hex(CEREBRAS_BRAND_ORANGE)(
-      `Cerebras fallback API key is configured for 429 rate limits: cerebras (${CEREBRAS_MODEL})`,
-    ),
-  );
+    console.log(
+        chalk.hex(CEREBRAS_BRAND_ORANGE)(
+            `Cerebras fallback API key is configured for 429 rate limits: cerebras (${CEREBRAS_MODEL})`,
+        ),
+    );
 }
 
 /**
@@ -40,7 +40,7 @@ if (GROQ_API_KEY && CEREBRAS_API_KEY) {
  * @returns `true` if `GROQ_API_KEY` is set.
  */
 export function hasLlmKeyConfigured(): boolean {
-  return Boolean(GROQ_API_KEY);
+    return Boolean(GROQ_API_KEY);
 }
 
 /**
@@ -59,42 +59,42 @@ export function hasLlmKeyConfigured(): boolean {
  * @returns The model's text reply, or `""` if the response had no content.
  */
 async function callModelprovider(
-  baseUrl: string,
-  apiKey: string,
-  modelName: string,
-  providerNameLabel: string,
-  prompt: string,
-  json: boolean,
-  maxTokens: number,
-  timeoutMs: number,
+    baseUrl: string,
+    apiKey: string,
+    modelName: string,
+    providerNameLabel: string,
+    prompt: string,
+    json: boolean,
+    maxTokens: number,
+    timeoutMs: number,
 ): Promise<string> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(baseUrl, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: modelName,
-        max_tokens: maxTokens,
-        reasoning_effort: "low",
-        messages: [{ role: "user", content: prompt }],
-        ...(json ? { response_format: { type: "json_object" } } : {}),
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new HttpError(res.status, `${providerNameLabel} returned HTTP ${res.status}`);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const res = await fetch(baseUrl, {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+                model: modelName,
+                max_tokens: maxTokens,
+                reasoning_effort: "low",
+                messages: [{ role: "user", content: prompt }],
+                ...(json ? { response_format: { type: "json_object" } } : {}),
+            }),
+            signal: controller.signal,
+        });
+        if (!res.ok) {
+            throw new HttpError(res.status, `${providerNameLabel} returned HTTP ${res.status}`);
+        }
+        const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+        const text = data?.choices?.[0]?.message?.content;
+        return typeof text === "string" ? text : "";
+    } finally {
+        clearTimeout(timeout);
     }
-    const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
-    const text = data?.choices?.[0]?.message?.content;
-    return typeof text === "string" ? text : "";
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 /**
@@ -106,43 +106,43 @@ async function callModelprovider(
  * @returns The model's text reply, or `""` if the response had no content.
  */
 export async function completeChat(prompt: string, options: CompleteOptions = {}): Promise<string> {
-  // Defaults json to false: sentence.ts wants human senteces (its prompt never says "json",
-  // which JSON mode requires), and suggestions.ts wants a top-level JSON array, not the json object
-  const { json = false, maxTokens = DEFAULT_MAX_TOKENS, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+    // Defaults json to false: sentence.ts wants human senteces (its prompt never says "json",
+    // which JSON mode requires), and suggestions.ts wants a top-level JSON array, not the json object
+    const { json = false, maxTokens = DEFAULT_MAX_TOKENS, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
 
-  try {
-    return await callModelprovider(
-      "https://api.groq.com/openai/v1/chat/completions",
-      GROQ_API_KEY ?? "",
-      MODEL,
-      "Groq",
-      prompt,
-      json,
-      maxTokens,
-      timeoutMs,
-    );
-  } catch (err: unknown) {
-    if (CEREBRAS_API_KEY && err instanceof HttpError && err.status === 429) {
-      try {
+    try {
         return await callModelprovider(
-          "https://api.cerebras.ai/v1/chat/completions",
-          CEREBRAS_API_KEY,
-          CEREBRAS_MODEL,
-          "Cerebras",
-          prompt,
-          json,
-          maxTokens,
-          timeoutMs,
+            "https://api.groq.com/openai/v1/chat/completions",
+            GROQ_API_KEY ?? "",
+            MODEL,
+            "Groq",
+            prompt,
+            json,
+            maxTokens,
+            timeoutMs,
         );
-      } catch (fallbackErr: unknown) {
-        // The fallback failing (e.g. a 402 once Cerebras's free quota is gone) must not
-        // replace Groq's 429: the caller should still see "rate limited, try again
-        // shortly", not an unrelated Cerebras error.
-        console.error("Cerebras fallback failed, returning Groq's 429:", fallbackErr);
+    } catch (err: unknown) {
+        if (CEREBRAS_API_KEY && err instanceof HttpError && err.status === 429) {
+            try {
+                return await callModelprovider(
+                    "https://api.cerebras.ai/v1/chat/completions",
+                    CEREBRAS_API_KEY,
+                    CEREBRAS_MODEL,
+                    "Cerebras",
+                    prompt,
+                    json,
+                    maxTokens,
+                    timeoutMs,
+                );
+            } catch (fallbackErr: unknown) {
+                // The fallback failing (e.g. a 402 once Cerebras's free quota is gone) must not
+                // replace Groq's 429: the caller should still see "rate limited, try again
+                // shortly", not an unrelated Cerebras error.
+                console.error("Cerebras fallback failed, returning Groq's 429:", fallbackErr);
+                throw err;
+            }
+        }
+        // Any other errors
         throw err;
-      }
     }
-    // Any other errors
-    throw err;
-  }
 }

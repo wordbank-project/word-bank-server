@@ -14,17 +14,17 @@ const WORD_BANK_BRAND_BLUE = "#208AEF";
  * @returns The status code, wrapped in the matching color.
  */
 function colorStatus(status: string): string {
-  const code = Number(status);
-  if (code >= 500) {
-    return chalk.red(status);
-  }
-  if (code >= 400) {
-    return chalk.yellow(status);
-  }
-  if (code >= 300) {
-    return chalk.cyan(status);
-  }
-  return chalk.green(status);
+    const code = Number(status);
+    if (code >= 500) {
+        return chalk.red(status);
+    }
+    if (code >= 400) {
+        return chalk.yellow(status);
+    }
+    if (code >= 300) {
+        return chalk.cyan(status);
+    }
+    return chalk.green(status);
 }
 
 /**
@@ -36,13 +36,13 @@ function colorStatus(status: string): string {
  * @returns The morgan middleware to pass to `app.use()`.
  */
 export function createRequestLogger(baseUrl: string): RequestHandler {
-  return morgan((tokens, req, res) => {
-    return [
-      chalk.hex(WORD_BANK_BRAND_BLUE)(`${tokens.method(req, res)} ${baseUrl}${tokens.url(req, res)}`),
-      colorStatus(tokens.status(req, res) ?? ""),
-      `${tokens["response-time"](req, res)} ms`,
-    ].join(" ");
-  });
+    return morgan((tokens, req, res) => {
+        return [
+            chalk.hex(WORD_BANK_BRAND_BLUE)(`${tokens.method(req, res)} ${baseUrl}${tokens.url(req, res)}`),
+            colorStatus(tokens.status(req, res) ?? ""),
+            `${tokens["response-time"](req, res)} ms`,
+        ].join(" ");
+    });
 }
 
 /**
@@ -52,5 +52,5 @@ export function createRequestLogger(baseUrl: string): RequestHandler {
  * @param url - The URL the server is listening on.
  */
 export function logListening(url: string): void {
-  console.log(chalk.hex(WORD_BANK_BRAND_BLUE)(`Server listening on: ${url}`));
+    console.log(chalk.hex(WORD_BANK_BRAND_BLUE)(`Server listening on: ${url}`));
 }

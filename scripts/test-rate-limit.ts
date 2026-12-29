@@ -23,12 +23,12 @@ let failures = 0;
  * @param expected - The expected value it should equal.
  */
 function assertEqual(label: string, actual: unknown, expected: unknown): void {
-  if (actual === expected) {
-    console.log(`success - ${label}`);
-    return;
-  }
-  failures += 1;
-  console.log(`FAIL - ${label}: expected ${expected}, got ${actual}`);
+    if (actual === expected) {
+        console.log(`success - ${label}`);
+        return;
+    }
+    failures += 1;
+    console.log(`FAIL - ${label}: expected ${expected}, got ${actual}`);
 }
 
 /**
@@ -41,8 +41,8 @@ function assertEqual(label: string, actual: unknown, expected: unknown): void {
  * @returns The response's HTTP status code.
  */
 async function hitServerWithHeaders(base: string, path: string, headers: Record<string, string>): Promise<number> {
-  const res = await fetch(`${base}${path}`, { headers });
-  return res.status;
+    const res = await fetch(`${base}${path}`, { headers });
+    return res.status;
 }
 
 /**
@@ -55,7 +55,7 @@ async function hitServerWithHeaders(base: string, path: string, headers: Record<
  * @returns The response's HTTP status code.
  */
 async function hitServer(base: string, path: string, ip: string): Promise<number> {
-  return hitServerWithHeaders(base, path, { "X-Forwarded-For": ip });
+    return hitServerWithHeaders(base, path, { "X-Forwarded-For": ip });
 }
 
 /**
@@ -69,16 +69,16 @@ async function hitServer(base: string, path: string, ip: string): Promise<number
  * @param limit - The number of requests it should allow per minute.
  */
 async function checkRateLimiter(base: string, name: string, path: string, limit: number): Promise<void> {
-  const ip = `203.0.113.${limit}`; // distinct fake IP per limiter, so tests don't collide
-  for (let i = 1; i <= limit; i++) {
-    assertEqual(`${name}: request ${i}/${limit} from a fresh IP is allowed`, await hitServer(base, path, ip), 200);
-  }
+    const ip = `203.0.113.${limit}`; // distinct fake IP per limiter, so tests don't collide
+    for (let i = 1; i <= limit; i++) {
+        assertEqual(`${name}: request ${i}/${limit} from a fresh IP is allowed`, await hitServer(base, path, ip), 200);
+    }
 
-  assertEqual(`${name}: request ${limit + 1} is blocked`, await hitServer(base, path, ip), 429);
-  assertEqual(`${name}: request ${limit + 2} is blocked`, await hitServer(base, path, ip), 429);
+    assertEqual(`${name}: request ${limit + 1} is blocked`, await hitServer(base, path, ip), 429);
+    assertEqual(`${name}: request ${limit + 2} is blocked`, await hitServer(base, path, ip), 429);
 
-  const otherIp = `198.51.100.${limit}`;
-  assertEqual(`${name}: a different IP has its own independent bucket`, await hitServer(base, path, otherIp), 200);
+    const otherIp = `198.51.100.${limit}`;
+    assertEqual(`${name}: a different IP has its own independent bucket`, await hitServer(base, path, otherIp), 200);
 }
 
 /**
@@ -87,31 +87,35 @@ async function checkRateLimiter(base: string, name: string, path: string, limit:
  * @param base - The test server's base URL.
  */
 async function checkCloudFlaringIpPreference(base: string): Promise<void> {
-  const cfIp = "203.0.113.77";
-  for (let i = 1; i <= WORDS_LIMIT; i++) {
-    const status = await hitServerWithHeaders(base, "/words", {
-      "X-Forwarded-For": `9.9.9.${i}`, // different every time — should be ignored
-      "Cf-Connecting-Ip": cfIp,
+    const cfIp = "203.0.113.77";
+    for (let i = 1; i <= WORDS_LIMIT; i++) {
+        const status = await hitServerWithHeaders(base, "/words", {
+            "X-Forwarded-For": `9.9.9.${i}`, // different every time — should be ignored
+            "Cf-Connecting-Ip": cfIp,
+        });
+        assertEqual(
+            `Cf-Connecting-Ip: request ${i}/${WORDS_LIMIT} sharing one Cf-Connecting-Ip is allowed`,
+            status,
+            200,
+        );
+    }
+
+    const blockedStatus = await hitServerWithHeaders(base, "/words", {
+        "X-Forwarded-For": "9.9.9.999",
+        "Cf-Connecting-Ip": cfIp,
     });
-    assertEqual(`Cf-Connecting-Ip: request ${i}/${WORDS_LIMIT} sharing one Cf-Connecting-Ip is allowed`, status, 200);
-  }
+    assertEqual(
+        "Cf-Connecting-Ip: over-limit request (same Cf-Connecting-Ip, new X-Forwarded-For) is blocked",
+        blockedStatus,
+        429,
+    );
 
-  const blockedStatus = await hitServerWithHeaders(base, "/words", {
-    "X-Forwarded-For": "9.9.9.999",
-    "Cf-Connecting-Ip": cfIp,
-  });
-  assertEqual(
-    "Cf-Connecting-Ip: over-limit request (same Cf-Connecting-Ip, new X-Forwarded-For) is blocked",
-    blockedStatus,
-    429,
-  );
-
-  const otherCfIp = "203.0.113.78";
-  const freshStatus = await hitServerWithHeaders(base, "/words", {
-    "X-Forwarded-For": "9.9.9.1", // reuses request #1's X-Forwarded-For above
-    "Cf-Connecting-Ip": otherCfIp,
-  });
-  assertEqual("Cf-Connecting-Ip: a different Cf-Connecting-Ip has its own independent bucket", freshStatus, 200);
+    const otherCfIp = "203.0.113.78";
+    const freshStatus = await hitServerWithHeaders(base, "/words", {
+        "X-Forwarded-For": "9.9.9.1", // reuses request #1's X-Forwarded-For above
+        "Cf-Connecting-Ip": otherCfIp,
+    });
+    assertEqual("Cf-Connecting-Ip: a different Cf-Connecting-Ip has its own independent bucket", freshStatus, 200);
 }
 
 /**
@@ -120,35 +124,35 @@ async function checkCloudFlaringIpPreference(base: string): Promise<void> {
  * behave as expected.
  */
 async function main(): Promise<void> {
-  const app = express();
-  app.set("trust proxy", true); // so X-Forwarded-For above simulates distinct IPs, like production
-  app.get("/analyze", sentenceRateLimiter, (_req, res) => res.status(200).json({ ok: true }));
-  app.get("/words", wordsRateLimiter, (_req, res) => res.status(200).json({ ok: true }));
+    const app = express();
+    app.set("trust proxy", true); // so X-Forwarded-For above simulates distinct IPs, like production
+    app.get("/analyze", sentenceRateLimiter, (_req, res) => res.status(200).json({ ok: true }));
+    app.get("/words", wordsRateLimiter, (_req, res) => res.status(200).json({ ok: true }));
 
-  const server = app.listen(0);
-  await new Promise<void>((resolve) => server.once("listening", resolve));
-  const address = server.address();
-  const port = typeof address === "object" && address !== null ? address.port : 0;
-  const base = `http://localhost:${port}`;
+    const server = app.listen(0);
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const base = `http://localhost:${port}`;
 
-  await checkRateLimiter(base, "sentenceRateLimiter", "/analyze", SENTENCES_LIMIT);
-  await checkRateLimiter(base, "wordsRateLimiter", "/words", WORDS_LIMIT);
+    await checkRateLimiter(base, "sentenceRateLimiter", "/analyze", SENTENCES_LIMIT);
+    await checkRateLimiter(base, "wordsRateLimiter", "/words", WORDS_LIMIT);
 
-  assertEqual(
-    "sentenceRateLimiter and wordsRateLimiter don't share a budget",
-    await hitServer(base, "/words", `203.0.113.${SENTENCES_LIMIT}`), // an IP already blocked on the analyze limiter above
-    200,
-  );
+    assertEqual(
+        "sentenceRateLimiter and wordsRateLimiter don't share a budget",
+        await hitServer(base, "/words", `203.0.113.${SENTENCES_LIMIT}`), // an IP already blocked on the analyze limiter above
+        200,
+    );
 
-  await checkCloudFlaringIpPreference(base);
+    await checkCloudFlaringIpPreference(base);
 
-  server.close();
+    server.close();
 
-  if (failures > 0) {
-    console.log(`\n${failures} check(s) failed`);
-    process.exit(1);
-  }
-  console.log("\nAll checks passed");
+    if (failures > 0) {
+        console.log(`\n${failures} check(s) failed`);
+        process.exit(1);
+    }
+    console.log("\nAll checks passed");
 }
 
 main();

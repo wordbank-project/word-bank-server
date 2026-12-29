@@ -12,8 +12,8 @@ const WINDOW_MS = 60_000; // 1 minute in milliseconds
  * @returns The resolved per-minute limit.
  */
 function resolveLimit(rawValue: string | undefined, fallbackLimit: number): number {
-  const parsedLimit = Number(rawValue);
-  return Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : fallbackLimit;
+    const parsedLimit = Number(rawValue);
+    return Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : fallbackLimit;
 }
 
 /**
@@ -24,11 +24,11 @@ function resolveLimit(rawValue: string | undefined, fallbackLimit: number): numb
  * @returns The key to put this request under.
  */
 function getClientIpAddress(req: Request): string {
-  const cloudflareConnectingIpHeader = req.headers["cf-connecting-ip"];
-  if (typeof cloudflareConnectingIpHeader === "string" && cloudflareConnectingIpHeader) {
-    return ipKeyGenerator(cloudflareConnectingIpHeader);
-  }
-  return ipKeyGenerator(req.ip ?? "unknown");
+    const cloudflareConnectingIpHeader = req.headers["cf-connecting-ip"];
+    if (typeof cloudflareConnectingIpHeader === "string" && cloudflareConnectingIpHeader) {
+        return ipKeyGenerator(cloudflareConnectingIpHeader);
+    }
+    return ipKeyGenerator(req.ip ?? "unknown");
 }
 
 /**
@@ -39,15 +39,15 @@ function getClientIpAddress(req: Request): string {
  * @returns Express middleware — placed before a route handler.
  */
 function createRateLimiter(rateLimitAmount: number): RequestHandler {
-  return rateLimit({
-    windowMs: WINDOW_MS,
-    max: rateLimitAmount,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    message: { success: false, error: "Too many requests from this IP, please try again later" },
-    keyGenerator: getClientIpAddress,
-    validate: { trustProxy: false },
-  });
+    return rateLimit({
+        windowMs: WINDOW_MS,
+        max: rateLimitAmount,
+        standardHeaders: "draft-8",
+        legacyHeaders: false,
+        message: { success: false, error: "Too many requests from this IP, please try again later" },
+        keyGenerator: getClientIpAddress,
+        validate: { trustProxy: false },
+    });
 }
 
 export const sentenceRateLimiter = createRateLimiter(resolveLimit(process.env.SENTENCES_PER_MINUTE, 10));
