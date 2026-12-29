@@ -125,11 +125,13 @@ something used maybe once in a while:
 - **Every `if`/`for`/`while` body is braced**, even single-statement ones — no one-liners
   like `if (x) return null;`. This is enforced by ESLint's `curly: ["error", "all"]` rule
   in [`eslint.config.js`](eslint.config.js); run `npm run lint` before committing.
-- **A [TSDoc](https://tsdoc.org/) comment on every function**, shared with `word-bank-app` and
-  `word-bank-site`. `npm run lint` checks the syntax (`tsdoc/syntax`).
+- **A [TSDoc](https://tsdoc.org/) comment on every exported function**, shared with `word-bank-app`
+  and `word-bank-site`. Other functions get one when there is something to explain.
+  `npm run lint` checks that exported functions have a comment, that every `@param` names
+  a real parameter, and that there are no types in braces or unknown tags (`jsdoc/*`).
   - Summary of one or two sentences; on one line if that's all there is.
-  - `@param name - Description.` and `@returns Description.`, without types in braces. No
-    `@returns` for `void`.
+  - `@param name - Description.` and `@returns Description.`, without types in braces, when
+    they add something the name and type don't say. No `@returns` for `void`.
   - `@remarks` for what a caller must know beyond that: 4 lines at most.
   - No blank `*` line before the closing `*/`.
   - **Route handlers** in `index.ts`: skip `res`, name the responses in `@remarks`, and end with

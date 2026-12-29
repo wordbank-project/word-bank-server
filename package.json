@@ -19,6 +19,7 @@
     "lint": "eslint .",
     "format": "prettier --write src scripts eslint.config.js",
     "format:check": "prettier --check src scripts eslint.config.js",
+    "verify": "npm run format:check && npm run lint && tsc --noEmit && npm run test-rate-limit",
     "docs": "typedoc"
   },
   "dependencies": {
@@ -35,7 +36,7 @@
     "@types/morgan": "^1.9.10",
     "@types/node": "^24.13.3",
     "eslint": "^10.8.0",
-    "eslint-plugin-tsdoc": "^0.5.4",
+    "eslint-plugin-jsdoc": "^65.10.4",
     "prettier": "3.10.3",
     "tsx": "^4.19.0",
     "typedoc": "^0.28.20",
