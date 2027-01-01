@@ -5,6 +5,23 @@ import chalk from "chalk";
 
 const WORD_BANK_BRAND_BLUE = "#208AEF";
 
+// Routes whose query holds what someone typed.
+const PRIVATE_QUERY_PATHS: string[] = ["/v1/words/suggest"];
+
+/**
+ * Leaves out the query where it holds typed text: the privacy page promises that the logs
+ * contain no text people sent.
+ *
+ * @param url - The requested path and query.
+ * @returns The part that may be logged.
+ */
+export function loggableUrl(url: string): string {
+    const path = url.split("?")[0];
+    // Express also matches other casing and a trailing slash.
+    const normalizedPath = path.toLowerCase().replace(/\/+$/, "");
+    return PRIVATE_QUERY_PATHS.includes(normalizedPath) ? path : url;
+}
+
 /**
  * Colors a response status code the way morgan's own "dev" format does:
  * green for success, cyan for redirects, yellow for client errors, red for
@@ -38,7 +55,9 @@ function colorStatus(status: string): string {
 export function createRequestLogger(baseUrl: string): RequestHandler {
     return morgan((tokens, req, res) => {
         return [
-            chalk.hex(WORD_BANK_BRAND_BLUE)(`${tokens.method(req, res)} ${baseUrl}${tokens.url(req, res)}`),
+            chalk.hex(WORD_BANK_BRAND_BLUE)(
+                `${tokens.method(req, res)} ${baseUrl}${loggableUrl(tokens.url(req, res) ?? "")}`,
+            ),
             colorStatus(tokens.status(req, res) ?? ""),
             `${tokens["response-time"](req, res)} ms`,
         ].join(" ");

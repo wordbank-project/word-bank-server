@@ -17,6 +17,7 @@ ENV NODE_ENV=production
 ENV DB_PATH=/app/data/words.db
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY word-lists ./word-lists
 COPY package.json ./
 VOLUME ["/app/data"]
 EXPOSE 4000
