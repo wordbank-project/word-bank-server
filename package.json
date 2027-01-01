@@ -15,11 +15,13 @@
     "seed-test-words": "tsx --env-file-if-exists=.env scripts/seed-test-words.ts",
     "delete-test-words": "tsx --env-file-if-exists=.env scripts/delete-test-words.ts",
     "delete-word": "tsx --env-file-if-exists=.env scripts/delete-word.ts",
+    "build-word-lists": "tsx scripts/build-word-lists.ts",
     "test-rate-limit": "tsx scripts/test-rate-limit.ts",
+    "test-suggest": "tsx scripts/test-suggest.ts",
     "lint": "eslint .",
     "format": "prettier --write src scripts eslint.config.js",
     "format:check": "prettier --check src scripts eslint.config.js",
-    "verify": "npm run format:check && npm run lint && tsc --noEmit && npm run test-rate-limit",
+    "verify": "npm run format:check && npm run lint && tsc --noEmit && npm run test-rate-limit && npm run test-suggest",
     "docs": "typedoc"
   },
   "dependencies": {

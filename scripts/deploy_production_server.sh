@@ -17,7 +17,7 @@
 #   5. ship:    docker save | gzip | ssh ... docker load (no registry)
 #   6. restart: recreates the container; the words stay in the words-data volume
 #   7. check:   /v1 answers, the analyze routes exist (incl. the old /v1/analyze the
-#               Android beta uses), and no words went missing. No AI quota is used
+#               Android beta uses), words are suggested, and no words went missing. No AI quota is used
 #               and nothing is posted to the word wall.
 #
 # Secrets stay on the droplet in /root/word-bank.env; this script never sees them.
@@ -160,6 +160,12 @@ else
   for route in /analyze/sentences /analyze /analyze/book-notes /analyze/book-review; do
     code="$(status_of "$route" -X POST -H 'Content-Type: application/json' -d '{}')"
     [[ "$code" == "400" ]] || PROBLEMS+=("POST /v1$route gave $code, expected 400")
+  done
+
+  # Every word list must be in the image: each of these letters starts words in that language.
+  for query in "en&q=flo" "nl&q=hui" "fr&q=mai" "el&q=%CF%83%CF%80"; do
+    answer="$(curl -s --max-time 20 "$PUBLIC_API/words/suggest?lang=$query" || true)"
+    [[ "$answer" == '{"words":["'* ]] || PROBLEMS+=("GET /v1/words/suggest?lang=$query gave no words")
   done
 
   words_now="$(curl -s --max-time 20 "$PUBLIC_API/words?limit=1&includeTotal=true" | sed -n 's/.*"totalCount":\([0-9][0-9]*\).*/\1/p')"

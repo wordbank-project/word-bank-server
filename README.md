@@ -16,6 +16,9 @@ metadata (definition, part of speech, phonetic) — no user id, no book id, no p
 - **Word collection** — `POST /v1/words` saves a word (incrementing its count if already
   seen); `GET /v1/words` serves the aggregated list back, sorted by recency or popularity
   (add `includeTotal=true` to also get the total number of all words saved).
+- **Word suggestions while typing** — `GET /v1/words/suggest` returns the most common dictionary words
+  that start with the typed letters, in English, Dutch, French and Greek. The request log leaves out
+  the letters. See [`word-lists/`](word-lists/README.md) for the sources.
 - **AI suggestions** — `GET /v1/suggestions` generates vocabulary words, books (title/author/year)
   and example sentences for the app's typewriter placeholders and the analyze page, via Groq's free-tier LLM (Cerebras as fallback).
 - **AI sentence analysis** — `POST /v1/analyze/sentences` explains a submitted sentence in plain
@@ -30,7 +33,7 @@ metadata (definition, part of speech, phonetic) — no user id, no book id, no p
   — `/v1/suggestions` caches per language (TTL-based); `/v1/analyze/sentences` caches per
   `(language, sentence)` pair (no TTL, capped entry count instead). Both exist to reduce
   Groq's free-tier quota usage. In-memory only, resets on restart.
-- **Rate limited** — `/v1/words`, `/v1/analyze/sentences`, `/v1/analyze/book-notes` and `/v1/analyze/book-review` are each rate limited per IP
+- **Rate limited** — `/v1/words`, `/v1/words/suggest`, `/v1/analyze/sentences`, `/v1/analyze/book-notes` and `/v1/analyze/book-review` are each rate limited per IP
   ([`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit)), keyed off
   Cloudflare's tamper-proof `Cf-Connecting-Ip` header when present so a spoofed
   `X-Forwarded-For` can't buy a fresh budget.
@@ -74,6 +77,7 @@ or visit it for a health check.
 | `BOOK_NOTES_PER_MINUTE` | `10` | Per-IP `/v1/analyze/book-notes` requests per minute before `429` (its own budget). |
 | `BOOK_REVIEW_PER_MINUTE` | `10` | Per-IP `/v1/analyze/book-review` requests per minute before `429` (its own budget). |
 | `WORDS_PER_MINUTE` | `30` | Per-IP `/v1/words` requests per minute before `429`. |
+| `SUGGEST_PER_MINUTE` | `120` | Per-IP `/v1/words/suggest` requests per minute before `429`. |
 | `SUGGESTIONS_CACHE_TTL_MS` | `900000` (15 min) | How long a `/v1/suggestions` result is cached in memory per language. |
 | `ANALYZE_CACHE_MAX_ENTRIES` | `500` | Max `(language, sentence)` pairs `/v1/analyze/sentences` keeps cached at once (no TTL — oldest evicted first). |
 | `BOOK_NOTES_CACHE_MAX_ENTRIES` | `500` | Same, for `/v1/analyze/book-notes`. |
@@ -89,6 +93,7 @@ or visit it for a health check.
 | GET | `/v1` | — | `{ success: true, title: "Word Bank Server REST API" }` health check |
 | POST | `/v1/words` | `{ word, definition?, partOfSpeech?, phonetic? }` | `200 { success: true }` / `400 { success: false, error }` / `429 { success: false, error }` / `500 { success: false }` |
 | GET | `/v1/words` | `limit` (default 100, clamped 1..500), `order` (`top` \| `recent`, default `recent`), `includeTotal` (`true` to add the total) | `200 [{ word, count, definition, partOfSpeech, phonetic }]`, or with `includeTotal=true`: `200 { totalCount, words: [...] }` (`totalCount` = distinct words saved, independent of `limit`) |
+| GET | `/v1/words/suggest` | `q` (the typed letters), `lang` (default `en`), `limit` (default 6, clamped 1..20) | `200 { words: string[] }`, most common first / `400 { success: false, error }` / `404 { success: false, error }` for a language without a word list / `429 { success: false, error }` |
 | GET | `/v1/suggestions` | `lang` (default `en`, must match `^[a-z]{2,3}$`) | `200 { words: string[], books: { title: string, author: string, year: string }[], sentences: string[] }` (empty arrays when `GROQ_API_KEY` is unset or on any failure) |
 | POST | `/v1/analyze/sentences` (old name `/v1/analyze` also works) | `lang` query param (default `en`, same regex), body `{ text }` (`<= 300` chars) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
 | POST | `/v1/analyze/book-notes` | `lang` query param, body `{ notes, title?, author? }` (`notes` `<= 2000` chars, `title`/`author` `<= 200`) | `200 { meaning: string \| null }` / `400 { success: false, error }` / `429 { success: false, error }` |
@@ -113,6 +118,8 @@ npm run seed-test-words        # POST a batch of test words to a running server
 npm run delete-test-words      # remove exactly that seeded batch
 npm run delete-word -- <word> [word2] ...   # delete arbitrary word(s), no server needed
 npm run test-rate-limit   # integration test: real Express app + real fetch() calls, no server needed
+npm run test-suggest      # tests the word suggestions, no server needed
+npm run build-word-lists  # rebuild word-lists/, see word-lists/README.md
 ./scripts/backup_production_db.sh       # back up the live database (see below)
 ./scripts/deploy_production_server.sh   # back up, build, ship and restart production; rolls back if unhealthy
 ```
@@ -146,4 +153,4 @@ This talks to the DB file directly, so the server doesn't need to be running.
 
 ## License
 
-MIT
+MIT, except the word lists in [`word-lists/`](word-lists/README.md), which are CC BY-SA 4.0.

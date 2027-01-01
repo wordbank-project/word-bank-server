@@ -3,6 +3,8 @@ import cors from "cors";
 
 import { upsertWord, getWords, countWords, sanitizeWord, sanitizeText, sanitizeOptionalText } from "./word/words.js";
 
+import { loadWordLists, suggestWords } from "./word/word-list.js";
+
 import { getSuggestionPair, isSuggestionPairCached } from "./suggestion/suggestions.js";
 
 import { analyzeSentence, isAnalysisCached } from "./ai/sentence.js";
@@ -16,10 +18,13 @@ import { createRequestLogger, logListening } from "./middleware/request-logger.j
 import {
     sentenceRateLimiter,
     wordsRateLimiter,
+    suggestRateLimiter,
     bookNotesRateLimiter,
     bookReviewRateLimiter,
 } from "./middleware/rate-limit.js";
 import { parseAllowedOrigins } from "./middleware/cors.js";
+
+loadWordLists();
 
 const app = express();
 
@@ -125,6 +130,42 @@ app.get("/v1/words", (req: Request, res: Response) => {
     }
 
     res.status(200).json({ totalCount: countWords(), words });
+});
+
+/**
+ * Returns the most common dictionary words that start with the typed letters, for the app's
+ * suggestions while someone types.
+ *
+ * @remarks
+ * Rate limited. Sends `{ words }`, a `400` for an invalid query, or a `404` for a language
+ * without a word list. The request log leaves out the query.
+ *
+ * @param req - Query: `q`, `lang` (defaults to `en`) and `limit` (1 to 20, defaults to 6).
+ *
+ * @example
+ * ```
+ * GET http://localhost:4000/v1/words/suggest?lang=en&q=flo&limit=6
+ * ```
+ */
+app.get("/v1/words/suggest", suggestRateLimiter, (req: Request, res: Response) => {
+    const typedLetters = sanitizeWord(req.query.q);
+    if (typedLetters === null) {
+        res.status(400).json({ success: false, error: "Invalid q parameter given" });
+        return;
+    }
+
+    const requestedLimit = Number(req.query.limit ?? 6);
+    const amountOfWords = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(20, Math.floor(requestedLimit))) : 6;
+    const chosenLanguage = typeof req.query.lang === "string" ? req.query.lang.toLowerCase() : "en";
+    const words = suggestWords(typedLetters, chosenLanguage, amountOfWords);
+    if (words === null) {
+        res.status(404).json({ success: false, error: "No word list for this language" });
+        return;
+    }
+
+    // The lists only change with a deploy, so the browser can keep an answer for a day.
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    res.status(200).json({ words });
 });
 
 /**

@@ -52,5 +52,7 @@ function createRateLimiter(rateLimitAmount: number): RequestHandler {
 
 export const sentenceRateLimiter = createRateLimiter(resolveLimit(process.env.SENTENCES_PER_MINUTE, 10));
 export const wordsRateLimiter = createRateLimiter(resolveLimit(process.env.WORDS_PER_MINUTE, 30));
+// Higher than the rest: the app asks again each time someone pauses while typing.
+export const suggestRateLimiter = createRateLimiter(resolveLimit(process.env.SUGGEST_PER_MINUTE, 120));
 export const bookNotesRateLimiter = createRateLimiter(resolveLimit(process.env.BOOK_NOTES_PER_MINUTE, 10));
 export const bookReviewRateLimiter = createRateLimiter(resolveLimit(process.env.BOOK_REVIEW_PER_MINUTE, 10));
